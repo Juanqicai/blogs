@@ -29,6 +29,7 @@ blogs/
 │   ├── agent应用/
 │   │   ├── LangChain /LangGraph
 │   │   └── agent接入，一些智能体工具
+│   ├── 强化学习
 │   ├── 手撕Transformer|MiniMind/
 │   │   ├── python基础
 │   │   ├── ROPE
@@ -44,6 +45,10 @@ blogs/
 │   ├── pcb画板
 │   ├── 电机控制/
 │   └── 主从机械臂
+│       ├── 运动学基础
+│       ├── 电机控制基础
+│       ├── stm32使用
+│       └── can通信
 ├── linux/
 │   ├── 安装
 │   ├── docker
@@ -61,3 +66,11 @@ blogs/
 │   └── napcat聊天机器人
 └── README.md
 ```
+
+当前进度：
+
+transformer完工
+主从机械臂阶段完工
+强化学习写了PPO/SAC
+
+没了...
