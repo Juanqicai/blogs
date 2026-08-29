@@ -14,7 +14,11 @@
 
 ## 索引
 
+<<<<<<< HEAD
 [solid works学习指南](./solid%20works学习指南与记录.md)
+=======
+[solid works学习指南](./aolid%20works使用.md)
+>>>>>>> 667c5e388ea2386e07eb4a43a8062e7d30856d6c
 
 ---
 
