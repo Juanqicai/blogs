@@ -14,7 +14,7 @@
 
 ## 索引
 
-[solid works学习指南](./aolid%20works使用.md)
+[solid works学习指南](./solid%20works学习指南与记录.md)
 
 ---
 
