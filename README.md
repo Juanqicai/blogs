@@ -72,5 +72,6 @@ blogs/
 transformer完工
 主从机械臂阶段完工
 强化学习写了PPO/SAC
+foc在esp32的实现完工
 
 没了...

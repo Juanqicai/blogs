@@ -233,7 +233,3 @@ idf.py -p COMx flash monitor
 ```
 
 工程若缓存了已经失效的 Python 解释器路径，应先重新选择正确的 ESP-IDF 环境并清理 CMake 配置缓存。更换 Python 路径不会修复电机控制问题，它只负责恢复构建工具链。
-
----
-
-本篇对应的理论基础见 [FOC 理论](./FOC理论.md)，控制器细节见 [PID 串级控制](./PID串级控制.md)，编码器路径见 [MT6701 与 SSI](./MT6701与SSI.md)。
