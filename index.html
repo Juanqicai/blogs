@@ -1,0 +1,3269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>卷七彩</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", "NSimSun", "Songti SC", serif;
+    }
+
+    body {
+      margin: 0;
+      background-color: #ffffff;
+      color: #000000;
+      line-height: 1.7;
+    }
+
+    /* 首屏淡化底图容器：仅在首页首屏铺设低对比度背景插画，随下滚平滑淡出 */
+    .hero-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+      will-change: opacity;
+    }
+
+    /* 首屏底图图像：低饱和淡化铺底，保留山海与骑行主体轮廓且不抢前景字框 */
+    .hero-backdrop-img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      object-position: center 42%;
+      filter: grayscale(22%) contrast(1.03) brightness(1.06);
+      opacity: 0.34;
+    }
+
+    /* 首屏底图柔白过渡层：上下淡入纯白纸底，保证名片与列表卡片区域干净可读 */
+    .hero-backdrop-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 255, 255, 0.20) 36%,
+        rgba(255, 255, 255, 0.24) 62%,
+        rgba(255, 255, 255, 0.88) 90%,
+        #ffffff 100%
+      );
+    }
+
+    /* 背景精密图纸画布：固定铺满视口底层，绘制边缘标尺、角落准星、十字点阵与邻近几何细线 */
+    .bg-grid-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 顶部阅读进度条外框：仅在阅读视图下固定于视口顶部，指示当前文章滚动进度 */
+    .reading-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background-color: transparent;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* 顶部阅读进度条前景：通过横向缩放展示阅读百分比 */
+    .reading-progress-bar {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.08s linear;
+    }
+
+    /* 页面主容器：居中留白，保持白纸黑字的阅读版面宽度并置于背景画布之上 */
+    .page-container {
+      position: relative;
+      z-index: 2;
+      max-width: 840px;
+      margin: 0 auto;
+      padding: 48px 24px 72px;
+    }
+
+    /* 首页容器：在桌面端顶部保留适度留白，拉开名片与视口上沿的呼吸感 */
+    .home-view {
+      padding-top: clamp(0px, 3vh, 28px);
+    }
+
+    /* 首页首屏容器：保留名片、留白与最近更新为一屏视觉主体，向下滚动再进入全部文档区 */
+    .home-hero {
+      min-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 名片占位槽：维持名片脱离文档流并停靠左侧时的原有纵向占位，并在首屏留出变形缓冲空间 */
+    .profile-slot {
+      margin-bottom: clamp(48px, 12vh, 140px);
+    }
+
+    /* 首屏下半区容器：将搜索栏与最近更新一起锚定到首屏底部并统一参与渐轻退场 */
+    .home-lower {
+      margin-top: auto;
+      will-change: opacity, transform;
+    }
+
+    /* 首页搜索区块：位于最近更新上方，提供极简站内标题与正文检索 */
+    .home-search {
+      margin-bottom: 20px;
+    }
+
+    /* 搜索输入框外壳：白底黑框整行容器，聚焦时呈现轻微偏移直角黑影 */
+    .search-bar {
+      display: flex;
+      align-items: stretch;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .search-bar:focus-within {
+      transform: translate(-1px, -1px);
+      box-shadow: 2px 2px 0 #000000;
+    }
+
+    /* 搜索文本输入框：无额外边框，沿用宋体占满剩余宽度 */
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: #000000;
+      padding: 9px 14px;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .search-input::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    /* 搜索清空按钮：仅在有输入内容时显现，点击一键恢复最近更新视图 */
+    .search-clear {
+      border: none;
+      border-left: 1px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      padding: 0 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .search-clear:hover {
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    /* 搜索结果状态栏：展示当前关键词命中的笔记篇数或无结果提示 */
+    .search-status {
+      margin: 14px 0 12px;
+      font-size: 13px;
+    }
+
+    /* 搜索正文摘要：当命中文章正文时展示关键字上下文片段 */
+    .search-snippet {
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    /* 最近更新区块：锚定在首屏下半部分，展示最新修改的少数几篇文档 */
+    .recent-section {
+      margin-top: 0;
+    }
+
+    /* 区块小标题：极简白底黑字小号栏目标题，用于区分最近更新与全部文档 */
+    .section-label {
+      margin: 0 0 14px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    /* 全部文档区：位于首屏下方，向下滚动后随进度渐显升入并展示完整文档列表与树状索引 */
+    .blogs-section {
+      margin-top: clamp(72px, 12vh, 128px);
+      padding-top: 28px;
+      border-top: 1px solid #000000;
+      opacity: 0.08;
+      transform: translateY(18px);
+      will-change: opacity, transform;
+    }
+
+    @media (max-width: 900px), (orientation: portrait) {
+      .home-view {
+        padding-top: 0;
+      }
+      .home-hero {
+        min-height: calc(100vh - 96px);
+      }
+      .profile-slot {
+        margin-bottom: clamp(48px, 12vh, 110px);
+      }
+    }
+
+    /* 个人名片卡片：独立黑框容器，横向排布头像与个人文字信息 */
+    .profile-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 22px;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      padding: 24px 28px;
+      transition: box-shadow 0.2s ease;
+    }
+
+    /* 名片悬浮变形中状态：在横向宽屏首页向下滚动时脱离文档流并向左侧平滑收敛 */
+    .profile-card.is-floating {
+      position: fixed;
+      z-index: 10;
+      margin: 0;
+    }
+
+    /* 名片左侧停靠态：收敛到左侧边栏宽度后切换为纵向排布并附带直角黑影 */
+    .profile-card.is-docked {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+      box-shadow: 3px 3px 0 #000000;
+    }
+
+    /* 名片变形特效层：固定叠加于名片坐标之上，绘制水滴扩散圆环与卷轴合拢线框 */
+    .profile-morph-fx {
+      position: fixed;
+      pointer-events: none;
+      z-index: 12;
+      overflow: visible;
+    }
+
+    .profile-card.is-docked .profile-info {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .profile-card.is-docked .profile-name {
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    /* 名片头像：黑框方形裁切，聚焦人物面部区域 */
+    .profile-avatar {
+      width: 92px;
+      height: 92px;
+      flex-shrink: 0;
+      display: block;
+      border: 1px solid #000000;
+      object-fit: cover;
+      object-position: 38% center;
+    }
+
+    /* 名片文字信息区：承载姓名与自我介绍并在窄屏下自适应换行 */
+    .profile-info {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    /* 名片标题：个人名称，突出显示并配合光标保持极简文字节奏 */
+    .profile-name {
+      margin: 0 0 12px 0;
+      font-size: 24px;
+      line-height: 1.3;
+      font-weight: bold;
+    }
+
+    /* 名片打字机光标：位于个人名称旁，呈现间歇闪烁的纯黑方块光标 */
+    .profile-cursor {
+      display: inline-block;
+      width: 0.45em;
+      height: 0.95em;
+      margin-left: 6px;
+      vertical-align: -0.1em;
+      background-color: #000000;
+      animation: cursorBlink 1.05s steps(1, end) infinite;
+    }
+
+    /* 名片正文：自我介绍段落，支持首次加载时的轻量逐字显现 */
+    .profile-bio {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.8;
+      min-height: 1.8em;
+    }
+
+    /* 列表控制栏：左右排列文档计数提示与显示模式切换按钮 */
+    .blogs-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    /* 状态提示行：极简展示当前已收录的文档数量 */
+    .blogs-status {
+      margin: 0;
+      font-size: 13px;
+      color: #000000;
+    }
+
+    /* 显示模式切换组：提供列表与树状两种展示形态切换 */
+    .view-switch {
+      display: inline-flex;
+      border: 1px solid #000000;
+    }
+
+    /* 显示模式按钮：白底黑字切换按钮，选中时反相为黑底白字并带微过渡 */
+    .view-btn {
+      border: none;
+      background-color: #ffffff;
+      color: #000000;
+      padding: 4px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .view-btn + .view-btn {
+      border-left: 1px solid #000000;
+    }
+
+    /* 显示模式激活状态：标识当前选中的列表或树状视图 */
+    .view-btn.is-active {
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    /* 文档树状容器：按 blogs 目录层级展开或折叠显示各文档链接 */
+    .md-tree {
+      border: 1px solid #000000;
+      padding: 14px 18px 16px;
+      background-color: #ffffff;
+    }
+
+    /* 树状控制栏：放置全部展开与全部折叠按钮，便于快速浏览目录 */
+    .tree-controls {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #000000;
+    }
+
+    /* 树状操作按钮：控制所有文件夹节点的展开或收起 */
+    .tree-action-btn {
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      padding: 2px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+    }
+
+    .tree-action-btn:hover {
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    .tree-action-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 树状目录节点：承载单个文件夹按钮及可动画折叠的子级区域 */
+    .tree-folder {
+      margin: 4px 0;
+    }
+
+    /* 树状目录标题按钮：可点击折叠展开的文件夹名称行 */
+    .tree-folder-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      margin: 0;
+      color: #000000;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 15px;
+      line-height: 1.7;
+      user-select: none;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .tree-folder-name:hover {
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    /* 树状目录展开箭头：随目录展开与收起平滑旋转指示方向 */
+    .tree-folder-caret {
+      display: inline-block;
+      font-size: 12px;
+      line-height: 1;
+      transition: transform 0.18s ease;
+    }
+
+    .tree-folder:not(.is-open) > .tree-folder-name .tree-folder-caret {
+      transform: rotate(-90deg);
+    }
+
+    /* 树状子级折叠外壳：利用 Grid 行高插值实现平滑展开与收起动画 */
+    .tree-children-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.2s ease, opacity 0.18s ease;
+    }
+
+    .tree-folder.is-open > .tree-children-wrap {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    /* 树状子级裁切内框：配合 Grid 行高动画在收起时完全隐藏溢出内容 */
+    .tree-children-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* 树状子级容器：以左侧黑线缩进标示目录层级归属 */
+    .tree-children {
+      margin-left: 10px;
+      padding-left: 14px;
+      border-left: 1px solid #000000;
+    }
+
+    /* 树状文档条目：白底黑字整行可点击，进入对应 md 阅读视图 */
+    .tree-file-link {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px;
+      color: #000000;
+      text-decoration: none;
+      font-size: 15px;
+      line-height: 1.6;
+      transition: background-color 0.12s ease, color 0.12s ease, padding-left 0.12s ease;
+    }
+
+    .tree-file-link:hover {
+      background-color: #000000;
+      color: #ffffff;
+      padding-left: 10px;
+    }
+
+    /* 树状文档文件名后缀：辅助展示对应的 .md 文件名 */
+    .tree-file-name {
+      font-size: 12px;
+    }
+
+    /* 文档卡片网格：桌面端默认双列排布，窄屏下自适应为单列 */
+    .md-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    /* 单个文档卡片：白底黑框整块可点击，悬停时呈现直角黑影反馈并支持按下回落 */
+    .md-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      text-decoration: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .md-card:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 2px 2px 0 #000000;
+    }
+
+    .md-card:active {
+      transform: translate(0, 0);
+      box-shadow: none;
+    }
+
+    /* 卡片标题：对应 md 文档的一级标题或文件名 */
+    .md-card-title {
+      font-size: 16px;
+      font-weight: bold;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    /* 卡片底栏：左右排布文档相对路径与最后修改日期 */
+    .md-card-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 卡片路径：展示 md 文档在 blogs 目录中的相对路径 */
+    .md-card-path {
+      font-size: 12px;
+      line-height: 1.4;
+      word-break: break-all;
+    }
+
+    /* 卡片日期：极简展示文档最后修改的年月日 */
+    .md-card-date {
+      font-size: 12px;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+
+    /* 阅读视图外框：点击卡片进入后展示的文章视图容器 */
+    .reader-view {
+      display: block;
+    }
+
+    /* 隐藏状态辅助类：用于切换首页卡片列表与文章阅读视图 */
+    .is-hidden {
+      display: none;
+    }
+
+    /* 视图切换入场类：切换页面或列表形态时触发轻量上移淡入 */
+    .is-entering {
+      animation: viewEnter 0.18s ease forwards;
+    }
+
+    /* 卡片逐项入场动画状态：仅在首页初次展示或切回列表时做短错峰显现 */
+    .md-card.is-stagger {
+      opacity: 0;
+      animation: cardFadeIn 0.22s ease forwards;
+      animation-delay: var(--card-delay, 0ms);
+    }
+
+    /* 阅读页顶栏：包含返回链接与当前文档路径 */
+    .reader-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid #000000;
+    }
+
+    /* 返回按钮链接：从阅读视图返回名片与卡片列表 */
+    .reader-back {
+      color: #000000;
+      text-decoration: none;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      padding: 4px 12px;
+      font-size: 14px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .reader-back:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 2px 2px 0 #000000;
+    }
+
+    .reader-back:active {
+      transform: translate(0, 0);
+      box-shadow: none;
+    }
+
+    /* 阅读页路径文本：显示当前正在查看的 md 路径 */
+    .reader-path {
+      font-size: 13px;
+      word-break: break-all;
+    }
+
+    /* 阅读正文容器：与目录框同级同宽的纯白黑框正文区，遮挡底层网格与坐标以免干扰阅读 */
+    .reader-content {
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      padding: 26px 30px 32px;
+      font-size: 16px;
+      line-height: 1.85;
+      word-break: break-word;
+    }
+
+    .reader-content > :first-child {
+      margin-top: 0;
+    }
+
+    @media (max-width: 760px) {
+      .reader-content {
+        padding: 18px 16px 24px;
+      }
+    }
+
+    .reader-content h1,
+    .reader-content h2,
+    .reader-content h3,
+    .reader-content h4,
+    .reader-content h5,
+    .reader-content h6 {
+      margin: 24px 0 12px;
+      line-height: 1.4;
+    }
+
+    .reader-content h1 {
+      font-size: 24px;
+      border-bottom: 1px solid #000000;
+      padding-bottom: 6px;
+    }
+
+    .reader-content h2 {
+      font-size: 20px;
+    }
+
+    .reader-content h3 {
+      font-size: 17px;
+    }
+
+    .reader-content p {
+      margin: 12px 0;
+    }
+
+    .reader-content a {
+      color: #000000;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .reader-content a:hover {
+      background-color: #000000;
+      color: #ffffff;
+      text-decoration: none;
+    }
+
+    .reader-content blockquote {
+      margin: 14px 0;
+      padding: 6px 14px;
+      border-left: 2px solid #000000;
+    }
+
+    /* 代码块包装容器：为右上角复制按钮提供定位上下文 */
+    .code-block-wrap {
+      position: relative;
+      margin: 14px 0;
+    }
+
+    /* 代码块复制按钮：悬停代码区时显现，点击后黑白反相提示已复制 */
+    .code-copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      padding: 1px 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      cursor: pointer;
+      opacity: 0.72;
+      transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+    }
+
+    .code-block-wrap:hover .code-copy-btn,
+    .code-copy-btn:focus-visible {
+      opacity: 1;
+    }
+
+    .code-copy-btn:hover {
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    .code-copy-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 代码块已复制状态：短暂反相高亮确认文本已写入剪贴板 */
+    .code-copy-btn.is-copied {
+      opacity: 1;
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    /* 代码块容器：按 README 规范例外使用等宽字体，保持代码缩进与列对齐 */
+    .reader-content pre {
+      margin: 14px 0;
+      padding: 12px 58px 12px 14px;
+      border: 1px solid #000000;
+      overflow-x: auto;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .code-block-wrap pre {
+      margin: 0;
+    }
+
+    /* 行内代码：按 README 规范例外使用等宽字体并加细黑框区分 */
+    .reader-content code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      border: 1px solid #000000;
+      padding: 0 4px;
+    }
+
+    .reader-content pre code {
+      border: none;
+      padding: 0;
+    }
+
+    .reader-content ul,
+    .reader-content ol {
+      margin: 10px 0;
+      padding-left: 24px;
+    }
+
+    .reader-content li {
+      margin: 4px 0;
+    }
+
+    .reader-content li > ul,
+    .reader-content li > ol {
+      margin: 4px 0;
+    }
+
+    /* 任务列表状态标记：白底黑框只读展示待办或已完成状态 */
+    .reader-task-mark {
+      display: inline-block;
+      margin-right: 6px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+    }
+
+    .reader-content hr {
+      border: none;
+      border-top: 1px solid #000000;
+      margin: 20px 0;
+    }
+
+    /* 表格滚动容器：窄屏下横向滚动表格，避免撑破主阅读宽度 */
+    .reader-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 16px 0;
+    }
+
+    .reader-content table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    .reader-content th,
+    .reader-content td {
+      border: 1px solid #000000;
+      padding: 6px 10px;
+      text-align: left;
+    }
+
+    .reader-content img,
+    .reader-content video {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 14px 0;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+    }
+
+    /* 懒加载图片渐显状态：未加载前保持透明，加载完成后平滑显现 */
+    .reader-media-img {
+      opacity: 0;
+      transition: opacity 0.24s ease;
+    }
+
+    /* 媒体已加载完成状态：恢复不透明显示 */
+    .reader-media-img.is-loaded {
+      opacity: 1;
+    }
+
+    /* 媒体加载失败兜底框：当图片或视频文件缺失时给出清晰文字说明 */
+    .reader-media-fallback {
+      margin: 14px 0;
+      padding: 10px 14px;
+      border: 1px solid #000000;
+      font-size: 13px;
+      background-color: #ffffff;
+    }
+
+    /* 文章目录容器：在多章节长文中提供可平滑折叠的页内标题导航 */
+    .reader-toc {
+      border: 1px solid #000000;
+      padding: 10px 14px;
+      margin-bottom: 22px;
+      background-color: #ffffff;
+    }
+
+    /* 文章目录切换按钮：点击可平滑展开或折叠当前文章的小节目录 */
+    .reader-toc-summary {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      color: #000000;
+      text-align: left;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      user-select: none;
+    }
+
+    /* 文章目录折叠箭头：随目录展开状态旋转指示方向 */
+    .reader-toc-caret {
+      display: inline-block;
+      font-size: 12px;
+      line-height: 1;
+      transition: transform 0.18s ease;
+    }
+
+    .reader-toc:not(.is-open) .reader-toc-caret {
+      transform: rotate(-90deg);
+    }
+
+    /* 文章目录折叠外壳：通过 Grid 行高插值实现平滑展开与收起 */
+    .reader-toc-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.2s ease, opacity 0.18s ease;
+    }
+
+    .reader-toc.is-open .reader-toc-wrap {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    /* 文章目录裁切内框：配合 Grid 行高动画在折叠时完全裁切列表 */
+    .reader-toc-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* 文章目录列表：按标题级别展示快捷跳转项 */
+    .reader-toc-list {
+      margin: 10px 0 2px;
+      padding-left: 0;
+      list-style: none;
+    }
+
+    /* 文章目录条目：按标题层级做左缩进区分 */
+    .reader-toc-item {
+      margin: 3px 0;
+    }
+
+    /* 文章目录跳转链接：通过页内滚动定位章节，不覆盖路由 hash */
+    .reader-toc-link {
+      background: none;
+      border: none;
+      padding: 2px 6px;
+      margin: 0;
+      color: #000000;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.5;
+      text-decoration: underline;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .reader-toc-link:hover {
+      background-color: #000000;
+      color: #ffffff;
+      text-decoration: none;
+    }
+
+    /* 目录当前章节激活态：随正文滚动高亮当前所在小节 */
+    .reader-toc-link.is-active-toc {
+      background-color: #000000;
+      color: #ffffff;
+      text-decoration: none;
+    }
+
+    /* 缺失文档提示框：在阅读正文框内展示未收录站内链接或无效路径说明 */
+    .reader-missing {
+      padding: 4px 0;
+    }
+
+    /* 缺失文档主标题：突出提示目标位置不存在 */
+    .reader-missing-title {
+      margin: 0 0 10px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    /* 缺失文档路径说明：展示未能命中的目标路径文本 */
+    .reader-missing-path {
+      margin: 0 0 14px;
+      font-size: 14px;
+      word-break: break-all;
+    }
+
+    /* 缺失文档操作栏：提供返回上一页或回到文档列表的按钮 */
+    .reader-missing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* 阅读页底栏：长文阅读结束后提供返回顶部、返回列表与上下篇切换 */
+    .reader-footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid #000000;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 阅读页底栏操作行：横向分布基础操作按钮与上下篇导航 */
+    .reader-footer-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* 通用线框导航按钮：统一阅读页底部与缺失页的白底黑框交互按钮 */
+    .reader-nav-btn {
+      display: inline-block;
+      border: 1px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      text-decoration: none;
+      padding: 4px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .reader-nav-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 2px 2px 0 #000000;
+    }
+
+    .reader-nav-btn:active {
+      transform: translate(0, 0);
+      box-shadow: none;
+    }
+
+    /* 行内公式容器：按 README 规范例外使用等宽或 KaTeX 数学排版字体，避免被斜体规则破坏 */
+    .md-math-inline {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      padding: 0 3px;
+    }
+
+    /* 独立公式块容器：白底黑框单独成行展示块级数学公式（支持 KaTeX 渲染或源码兜底） */
+    .md-math-block {
+      margin: 14px 0;
+      padding: 10px 14px;
+      border: 1px solid #000000;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      overflow-x: auto;
+    }
+
+    /* KaTeX 公式颜色约束：强制数学排版保持纯黑前景，维持白底黑字视觉规范 */
+    .reader-content .katex,
+    .reader-content .katex * {
+      color: #000000 !important;
+    }
+
+    @keyframes cursorBlink {
+      0%, 49% {
+        opacity: 1;
+      }
+      50%, 100% {
+        opacity: 0;
+      }
+    }
+
+    @keyframes viewEnter {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes cardFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .profile-cursor {
+        animation: none;
+      }
+      .is-entering,
+      .md-card.is-stagger {
+        animation: none;
+        opacity: 1;
+        transform: none;
+      }
+      .reading-progress-bar,
+      .profile-card,
+      .search-bar,
+      .search-clear,
+      .tree-folder-caret,
+      .tree-children-wrap,
+      .reader-toc-caret,
+      .reader-toc-wrap,
+      .reader-media-img,
+      .md-card,
+      .view-btn,
+      .tree-action-btn,
+      .tree-folder-name,
+      .tree-file-link,
+      .reader-back,
+      .reader-nav-btn,
+      .reader-toc-link,
+      .code-copy-btn,
+      .reader-content a {
+        transition: none !important;
+      }
+      .home-lower,
+      .recent-section,
+      .blogs-section {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+      .hero-backdrop,
+      .bg-grid-canvas {
+        display: none;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+</head>
+<body>
+  <div class="hero-backdrop" id="heroBackdrop" aria-hidden="true">
+    <img class="hero-backdrop-img" id="heroBackdropImg" src="hero-bg.jpg" alt="">
+    <div class="hero-backdrop-scrim"></div>
+  </div>
+  <canvas class="bg-grid-canvas" id="bgGridCanvas" aria-hidden="true"></canvas>
+  <div class="reading-progress is-hidden" id="readingProgress" aria-hidden="true">
+    <div class="reading-progress-bar" id="readingProgressBar"></div>
+  </div>
+  <svg class="profile-morph-fx is-hidden" id="profileMorphFx" aria-hidden="true"></svg>
+  <main class="page-container">
+    <section class="home-view" id="homeView">
+      <div class="home-hero" id="homeHero">
+        <div class="profile-slot" id="profileSlot">
+          <section class="profile-card" id="profileCard" aria-label="个人名片">
+            <img class="profile-avatar" id="profileAvatar" src="avatar.jpg" alt="卷七彩头像">
+            <div class="profile-info">
+              <h1 class="profile-name">卷七彩<span class="profile-cursor" aria-hidden="true"></span></h1>
+              <p class="profile-bio" id="profileBio">今晚吃什么？</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="home-lower" id="homeLower">
+          <section class="home-search" id="homeSearch" aria-label="站内搜索">
+            <div class="search-bar">
+              <input
+                type="search"
+                class="search-input"
+                id="searchInput"
+                placeholder="搜索笔记标题、路径或正文…"
+                autocomplete="off"
+                aria-label="搜索笔记"
+              >
+              <button type="button" class="search-clear is-hidden" id="searchClear">清空</button>
+            </div>
+            <p class="search-status is-hidden" id="searchStatus"></p>
+            <div class="md-grid is-hidden" id="searchGrid"></div>
+          </section>
+
+          <section class="recent-section" id="recentSection" aria-label="最近更新">
+            <h2 class="section-label">最近更新</h2>
+            <div class="md-grid" id="recentGrid"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="blogs-section" id="blogsSection" aria-label="全部文档">
+        <div class="blogs-toolbar">
+          <p class="blogs-status" id="blogsStatus"></p>
+          <div class="view-switch" role="group" aria-label="显示方式">
+            <button type="button" class="view-btn is-active" id="btnList" aria-pressed="true">列表</button>
+            <button type="button" class="view-btn" id="btnTree" aria-pressed="false">树状</button>
+          </div>
+        </div>
+        <div class="md-grid" id="mdGrid"></div>
+        <div class="md-tree is-hidden" id="mdTree"></div>
+      </section>
+    </section>
+
+    <article class="reader-view is-hidden" id="readerView" aria-label="文档阅读">
+      <div class="reader-header">
+        <a class="reader-back" href="#">← 返回</a>
+        <span class="reader-path" id="readerPath"></span>
+      </div>
+      <div id="readerToc"></div>
+      <div class="reader-content" id="readerContent"></div>
+      <div id="readerFooter"></div>
+    </article>
+  </main>
+
+  <script src="blogs-data.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" id="katexScript"></script>
+  <script>
+    (function () {
+      const VIEW_MODE_KEY = 'juanqicai_view_mode_v1';
+
+      const homeView = document.getElementById('homeView');
+      const homeLower = document.getElementById('homeLower');
+      const recentSection = document.getElementById('recentSection');
+      const blogsSection = document.getElementById('blogsSection');
+      const searchInput = document.getElementById('searchInput');
+      const searchClear = document.getElementById('searchClear');
+      const searchStatus = document.getElementById('searchStatus');
+      const searchGrid = document.getElementById('searchGrid');
+      const readerView = document.getElementById('readerView');
+      const heroBackdrop = document.getElementById('heroBackdrop');
+      const heroBackdropImg = document.getElementById('heroBackdropImg');
+      const bgGridCanvas = document.getElementById('bgGridCanvas');
+      const readingProgress = document.getElementById('readingProgress');
+      const readingProgressBar = document.getElementById('readingProgressBar');
+      const profileSlot = document.getElementById('profileSlot');
+      const profileCard = document.getElementById('profileCard');
+      const profileMorphFx = document.getElementById('profileMorphFx');
+      const profileAvatar = document.getElementById('profileAvatar');
+      const profileBio = document.getElementById('profileBio');
+      const recentGrid = document.getElementById('recentGrid');
+      const mdGrid = document.getElementById('mdGrid');
+      const mdTree = document.getElementById('mdTree');
+      const blogsStatus = document.getElementById('blogsStatus');
+      const btnList = document.getElementById('btnList');
+      const btnTree = document.getElementById('btnTree');
+      const readerPath = document.getElementById('readerPath');
+      const readerToc = document.getElementById('readerToc');
+      const readerContent = document.getElementById('readerContent');
+      const readerFooter = document.getElementById('readerFooter');
+      const katexScript = document.getElementById('katexScript');
+
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const docsMap = new Map();
+      let orderedDocs = [];
+      let viewMode = 'list';
+      let isReaderActive = false;
+      let homeScrollY = 0;
+      let pendingScrollAnchor = '';
+      let activeTocEntries = [];
+      let activeTocLinks = new Map();
+      let hasPlayedHomeIntro = false;
+      let baseProfileHeight = 0;
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizePosix(path) {
+        return path.replace(/\\/g, '/').replace(/^\/+/, '');
+      }
+
+      function extractTitle(content, fallbackPath) {
+        const lines = content.replace(/\r\n/g, '\n').split('\n');
+        let inFence = false;
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('```')) {
+            inFence = !inFence;
+            continue;
+          }
+          if (inFence) {
+            continue;
+          }
+          const match = trimmed.match(/^#\s+(.+?)\s*$/);
+          if (match) {
+            return match[1];
+          }
+        }
+        const name = fallbackPath.split('/').pop() || fallbackPath;
+        return name.replace(/\.md$/i, '');
+      }
+
+      function resolveRelativePath(baseDocPath, target) {
+        let decoded = target.trim();
+        try {
+          decoded = decodeURIComponent(decoded);
+        } catch (_) {
+          // Keep original string if URI decoding fails.
+        }
+        decoded = decoded.split('#')[0].split('?')[0].replace(/\\/g, '/');
+        if (decoded.startsWith('/')) {
+          return decoded.replace(/^\/+/, '');
+        }
+        const baseParts = normalizePosix(baseDocPath).split('/');
+        baseParts.pop();
+        for (const seg of decoded.split('/')) {
+          if (!seg || seg === '.') {
+            continue;
+          }
+          if (seg === '..') {
+            baseParts.pop();
+          } else {
+            baseParts.push(seg);
+          }
+        }
+        return baseParts.join('/');
+      }
+
+      function isHttpUrl(url) {
+        return /^https?:\/\//i.test(url);
+      }
+
+      function hasUrlScheme(url) {
+        return /^[a-z][a-z0-9+.-]*:/i.test(url);
+      }
+
+      function isSafeRasterDataImage(url) {
+        return /^data:image\/(?:png|jpe?g|gif|webp);/i.test(url);
+      }
+
+      function buildAssetUrl(baseDocPath, rawSrc, allowDataImage) {
+        const trimmed = rawSrc.trim();
+        if (!trimmed) {
+          return '';
+        }
+        if (isHttpUrl(trimmed)) {
+          return trimmed;
+        }
+        if (allowDataImage && isSafeRasterDataImage(trimmed)) {
+          return trimmed;
+        }
+        if (hasUrlScheme(trimmed)) {
+          return '';
+        }
+        const resolved = resolveRelativePath(baseDocPath, trimmed);
+        return resolved.split('/').map((s) => encodeURIComponent(s)).join('/');
+      }
+
+      function parseTagAttributes(attrText) {
+        const attrs = {};
+        const attrRe = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+        let match;
+        while ((match = attrRe.exec(attrText)) !== null) {
+          const key = match[1].toLowerCase();
+          const val = match[2] ?? match[3] ?? match[4] ?? '';
+          attrs[key] = val;
+        }
+        return attrs;
+      }
+
+      function sanitizeSizeAttr(val) {
+        const trimmed = (val || '').trim();
+        return /^\d+(?:%|px)?$/i.test(trimmed) ? trimmed : '';
+      }
+
+      function renderVideoTag(attrText, baseDocPath) {
+        const attrs = parseTagAttributes(attrText);
+        const rawSrc = attrs.src || '';
+        const url = buildAssetUrl(baseDocPath, rawSrc, false);
+        if (!url) {
+          return `<div class="reader-media-fallback">视频地址无效：${escapeHtml(rawSrc)}</div>`;
+        }
+        const pieces = [`src="${escapeHtml(url)}"`, 'controls', 'preload="metadata"', `data-raw-src="${escapeHtml(rawSrc)}"`];
+        const width = sanitizeSizeAttr(attrs.width);
+        const height = sanitizeSizeAttr(attrs.height);
+        if (width) pieces.push(`width="${escapeHtml(width)}"`);
+        if (height) pieces.push(`height="${escapeHtml(height)}"`);
+        if ('loop' in attrs) pieces.push('loop');
+        if ('muted' in attrs) pieces.push('muted');
+        if ('playsinline' in attrs) pieces.push('playsinline');
+        return `<video ${pieces.join(' ')}></video>`;
+      }
+
+      function renderHtmlImageTag(attrText, baseDocPath) {
+        const attrs = parseTagAttributes(attrText);
+        const rawSrc = attrs.src || '';
+        const url = buildAssetUrl(baseDocPath, rawSrc, true);
+        if (!url) {
+          return escapeHtml(attrs.alt || rawSrc);
+        }
+        const alt = attrs.alt || '';
+        const width = sanitizeSizeAttr(attrs.width);
+        const widthAttr = width ? ` width="${escapeHtml(width)}"` : '';
+        return `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" data-raw-src="${escapeHtml(rawSrc)}"${widthAttr}>`;
+      }
+
+      function renderInlineMarkdown(text, baseDocPath) {
+        const tokens = [];
+        const hold = (html) => {
+          const token = `\u0000T${tokens.length}\u0000`;
+          tokens.push(html);
+          return token;
+        };
+
+        let out = text;
+
+        // Protect double- and single-backtick inline code spans before parsing links or emphasis.
+        out = out.replace(/``([^`]+?)``/g, (_, code) => hold(`<code>${escapeHtml(code.trim())}</code>`));
+        out = out.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${escapeHtml(code)}</code>`));
+
+        // Preserve escaped dollar signs so prose like \$100 does not trigger inline math.
+        out = out.replace(/\\\$/g, () => hold('$'));
+
+        // Protect inline math spans and preserve raw TeX for KaTeX progressive enhancement.
+        out = out.replace(/\$([^\n$]+?)\$/g, (full, expr) => {
+          if (/^\s|\s$/.test(expr)) {
+            return full;
+          }
+          return hold(`<span class="md-math-inline" data-math="${escapeHtml(expr)}">$${escapeHtml(expr)}$</span>`);
+        });
+
+        // Whitelisted inline HTML <video> and <img> tags.
+        out = out.replace(/<video\b([^>]*)>(?:[\s\S]*?)<\/video>/gi, (_, attrs) => hold(renderVideoTag(attrs, baseDocPath)));
+        out = out.replace(/<img\b([^>]*)\/?>/gi, (_, attrs) => hold(renderHtmlImageTag(attrs, baseDocPath)));
+
+        // Markdown Images: ![alt](src)
+        out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+          const url = buildAssetUrl(baseDocPath, src, true);
+          if (!url) {
+            return escapeHtml(alt);
+          }
+          const cleanAlt = alt.replace(/\\(.)/g, '$1');
+          return hold(`<img src="${escapeHtml(url)}" alt="${escapeHtml(cleanAlt)}" loading="lazy" data-raw-src="${escapeHtml(src.trim())}">`);
+        });
+
+        // Markdown Links: [label](href)
+        out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+          const cleanHref = href.trim();
+          if (!cleanHref) {
+            return escapeHtml(label);
+          }
+          if (cleanHref.startsWith('#')) {
+            const anchor = cleanHref.slice(1);
+            return hold(`<a href="#doc-anchor" data-doc-anchor="${escapeHtml(anchor)}">${escapeHtml(label)}</a>`);
+          }
+          if (isHttpUrl(cleanHref)) {
+            return hold(`<a href="${escapeHtml(cleanHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`);
+          }
+          if (hasUrlScheme(cleanHref)) {
+            return escapeHtml(label);
+          }
+
+          const hashIdx = cleanHref.indexOf('#');
+          const fragment = hashIdx >= 0 ? cleanHref.slice(hashIdx + 1) : '';
+          const rawPathPart = (hashIdx >= 0 ? cleanHref.slice(0, hashIdx) : cleanHref).split('?')[0].trim();
+          const resolved = resolveRelativePath(baseDocPath, cleanHref);
+          const mdCandidate = resolved.endsWith('.md') ? resolved : (resolved ? `${resolved}/README.md` : 'README.md');
+          const anchorAttr = fragment ? ` data-doc-anchor="${escapeHtml(fragment)}"` : '';
+
+          if (docsMap.has(resolved)) {
+            return hold(`<a href="#read=${encodeURIComponent(resolved)}"${anchorAttr}>${escapeHtml(label)}</a>`);
+          }
+          if (docsMap.has(mdCandidate)) {
+            return hold(`<a href="#read=${encodeURIComponent(mdCandidate)}"${anchorAttr}>${escapeHtml(label)}</a>`);
+          }
+          if (
+            resolved.startsWith('assets/') &&
+            !rawPathPart.endsWith('/') &&
+            /\.[a-z0-9]+$/i.test(resolved) &&
+            !/\.md$/i.test(resolved)
+          ) {
+            const assetUrl = buildAssetUrl(baseDocPath, cleanHref, false);
+            if (assetUrl) {
+              return hold(`<a href="${escapeHtml(assetUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`);
+            }
+          }
+          const missingTarget = resolved || cleanHref;
+          return hold(`<a href="#missing=${encodeURIComponent(missingTarget)}">${escapeHtml(label)}</a>`);
+        });
+
+        out = escapeHtml(out);
+        out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        out = out.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+        out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        out = out.replace(/\\([\\`*_{}[\]()#+\-.!])/g, '$1');
+
+        return out.replace(/\u0000T(\d+)\u0000/g, (_, idx) => tokens[Number(idx)]);
+      }
+
+      const LIST_ITEM_RE = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
+      const TABLE_SEP_RE = /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/;
+      const SINGLE_COL_TABLE_SEP_RE = /^\s*\|\s*:?-+:?\s*\|\s*$/;
+
+      function isTableSeparator(line) {
+        return TABLE_SEP_RE.test(line) || SINGLE_COL_TABLE_SEP_RE.test(line);
+      }
+
+      function isTableStart(lines, idx) {
+        return (
+          idx + 1 < lines.length &&
+          lines[idx].includes('|') &&
+          isTableSeparator(lines[idx + 1])
+        );
+      }
+
+      function isBlockBoundary(lines, idx) {
+        const cur = lines[idx];
+        const curTrim = cur.trim();
+        return (
+          !curTrim ||
+          curTrim.startsWith('```') ||
+          curTrim.startsWith('$$') ||
+          curTrim.startsWith('>') ||
+          /^([-*_])\1{2,}$/.test(curTrim) ||
+          /^#{1,6}\s+/.test(curTrim) ||
+          LIST_ITEM_RE.test(cur) ||
+          isTableStart(lines, idx) ||
+          /^<video\b/i.test(curTrim)
+        );
+      }
+
+      function serializeListNode(listNode, baseDocPath) {
+        const itemsHtml = listNode.items.map((item) => {
+          const textJoined = item.parts.join(' ').trim();
+          const taskMatch = textJoined.match(/^\[( |x|X)\]\s+(.*)$/);
+          let bodyHtml = '';
+          if (taskMatch) {
+            const checked = taskMatch[1].toLowerCase() === 'x';
+            bodyHtml = `<span class="reader-task-mark">${checked ? '[x]' : '[ ]'}</span>${renderInlineMarkdown(taskMatch[2], baseDocPath)}`;
+          } else {
+            bodyHtml = item.parts.map((part) => renderInlineMarkdown(part, baseDocPath)).join('<br>');
+          }
+          const childrenHtml = item.children.map((child) => serializeListNode(child, baseDocPath)).join('');
+          return `<li>${bodyHtml}${childrenHtml}</li>`;
+        });
+        return `<${listNode.tag}>${itemsHtml.join('')}</${listNode.tag}>`;
+      }
+
+      function parseListBlock(lines, startIdx, baseDocPath) {
+        const firstMatch = lines[startIdx].match(LIST_ITEM_RE);
+        const firstIndent = firstMatch[1].replace(/\t/g, '  ').length;
+        const firstTag = /^\d+\./.test(firstMatch[2]) ? 'ol' : 'ul';
+
+        const topLists = [{ tag: firstTag, indent: firstIndent, items: [] }];
+        const stack = [topLists[0]];
+        let i = startIdx;
+
+        while (i < lines.length) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (!trimmed) {
+            let lookahead = i + 1;
+            while (lookahead < lines.length && !lines[lookahead].trim()) {
+              lookahead += 1;
+            }
+            if (lookahead < lines.length && LIST_ITEM_RE.test(lines[lookahead])) {
+              i = lookahead;
+              continue;
+            }
+            break;
+          }
+
+          const itemMatch = line.match(LIST_ITEM_RE);
+          if (itemMatch) {
+            const indent = itemMatch[1].replace(/\t/g, '  ').length;
+            const tag = /^\d+\./.test(itemMatch[2]) ? 'ol' : 'ul';
+            const contentText = itemMatch[3];
+
+            while (stack.length > 1 && indent < stack[stack.length - 1].indent) {
+              stack.pop();
+            }
+
+            let targetList = stack[stack.length - 1];
+            if (indent > targetList.indent && targetList.items.length > 0) {
+              const childList = { tag, indent, items: [] };
+              targetList.items[targetList.items.length - 1].children.push(childList);
+              stack.push(childList);
+              targetList = childList;
+            } else if (tag !== targetList.tag) {
+              if (stack.length === 1) {
+                const siblingList = { tag, indent, items: [] };
+                topLists.push(siblingList);
+                stack[0] = siblingList;
+                targetList = siblingList;
+              } else {
+                stack.pop();
+                const parentList = stack[stack.length - 1];
+                const siblingList = { tag, indent, items: [] };
+                parentList.items[parentList.items.length - 1].children.push(siblingList);
+                stack.push(siblingList);
+                targetList = siblingList;
+              }
+            }
+
+            targetList.items.push({ parts: [contentText], children: [] });
+            i += 1;
+            continue;
+          }
+
+          // Stop list if a new block construct begins; otherwise treat as wrapped continuation of current item.
+          if (isBlockBoundary(lines, i)) {
+            break;
+          }
+          const currentList = stack[stack.length - 1];
+          if (currentList.items.length > 0) {
+            currentList.items[currentList.items.length - 1].parts.push(trimmed);
+            i += 1;
+            continue;
+          }
+          break;
+        }
+
+        return {
+          html: topLists.map((listNode) => serializeListNode(listNode, baseDocPath)).join('\n'),
+          nextIdx: i,
+        };
+      }
+
+      function renderMarkdown(markdown, baseDocPath) {
+        const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+        const html = [];
+        let i = 0;
+
+        while (i < lines.length) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (!trimmed) {
+            i += 1;
+            continue;
+          }
+
+          // Fenced code blocks
+          if (trimmed.startsWith('```')) {
+            const lang = trimmed.slice(3).trim();
+            const codeLines = [];
+            i += 1;
+            while (i < lines.length && !lines[i].trim().startsWith('```')) {
+              codeLines.push(lines[i]);
+              i += 1;
+            }
+            if (i < lines.length) {
+              i += 1;
+            }
+            const langAttr = lang ? ` data-lang="${escapeHtml(lang)}"` : '';
+            html.push(`<pre><code${langAttr}>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+            continue;
+          }
+
+          // Block math $$ ... $$
+          if (trimmed.startsWith('$$')) {
+            if (trimmed.length > 4 && trimmed.endsWith('$$')) {
+              const expr = trimmed.slice(2, -2).trim();
+              html.push(`<div class="md-math-block" data-math="${escapeHtml(expr)}">${escapeHtml(trimmed)}</div>`);
+              i += 1;
+              continue;
+            }
+            const mathLines = [line];
+            i += 1;
+            while (i < lines.length) {
+              mathLines.push(lines[i]);
+              if (lines[i].trim().endsWith('$$')) {
+                i += 1;
+                break;
+              }
+              i += 1;
+            }
+            const rawBlock = mathLines.join('\n');
+            const expr = rawBlock.replace(/^\s*\$\$/, '').replace(/\$\$\s*$/, '').trim();
+            html.push(`<div class="md-math-block" data-math="${escapeHtml(expr)}">${escapeHtml(rawBlock)}</div>`);
+            continue;
+          }
+
+          // Standalone <video> block
+          if (/^<video\b[\s\S]*<\/video>$/i.test(trimmed)) {
+            const match = trimmed.match(/^<video\b([^>]*)>/i);
+            html.push(renderVideoTag(match ? match[1] : '', baseDocPath));
+            i += 1;
+            continue;
+          }
+
+          // Horizontal rule
+          if (/^([-*_])\1{2,}$/.test(trimmed)) {
+            html.push('<hr>');
+            i += 1;
+            continue;
+          }
+
+          // Headings
+          const headingMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+          if (headingMatch) {
+            const level = headingMatch[1].length;
+            html.push(`<h${level}>${renderInlineMarkdown(headingMatch[2], baseDocPath)}</h${level}>`);
+            i += 1;
+            continue;
+          }
+
+          // Blockquote
+          if (trimmed.startsWith('>')) {
+            const quoteLines = [];
+            while (i < lines.length && lines[i].trim().startsWith('>')) {
+              quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+              i += 1;
+            }
+            html.push(`<blockquote><p>${quoteLines.map((q) => renderInlineMarkdown(q, baseDocPath)).join('<br>')}</p></blockquote>`);
+            continue;
+          }
+
+          // Tables
+          if (isTableStart(lines, i)) {
+            const splitRow = (rowText) =>
+              rowText.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+            const headers = splitRow(line);
+            i += 2;
+            const rows = [];
+            while (i < lines.length) {
+              const rowTrim = lines[i].trim();
+              if (
+                !rowTrim ||
+                !rowTrim.includes('|') ||
+                rowTrim.startsWith('```') ||
+                rowTrim.startsWith('$$') ||
+                rowTrim.startsWith('>') ||
+                /^#{1,6}\s+/.test(rowTrim) ||
+                /^([-*_])\1{2,}$/.test(rowTrim) ||
+                LIST_ITEM_RE.test(lines[i])
+              ) {
+                break;
+              }
+              rows.push(splitRow(lines[i]));
+              i += 1;
+            }
+            const thead = `<thead><tr>${headers.map((h) => `<th>${renderInlineMarkdown(h, baseDocPath)}</th>`).join('')}</tr></thead>`;
+            const tbody = rows.length
+              ? `<tbody>${rows.map((r) => `<tr>${headers.map((_, idx) => `<td>${renderInlineMarkdown(r[idx] || '', baseDocPath)}</td>`).join('')}</tr>`).join('')}</tbody>`
+              : '';
+            html.push(`<div class="reader-table-wrap"><table>${thead}${tbody}</table></div>`);
+            continue;
+          }
+
+          // Nested unordered or ordered lists
+          if (LIST_ITEM_RE.test(line)) {
+            const listRes = parseListBlock(lines, i, baseDocPath);
+            html.push(listRes.html);
+            i = listRes.nextIdx;
+            continue;
+          }
+
+          // Paragraph
+          const paraLines = [];
+          while (i < lines.length && !isBlockBoundary(lines, i)) {
+            paraLines.push(lines[i].trim());
+            i += 1;
+          }
+          if (paraLines.length) {
+            html.push(`<p>${paraLines.map((p) => renderInlineMarkdown(p, baseDocPath)).join('<br>')}</p>`);
+          }
+        }
+
+        return html.join('\n');
+      }
+
+      function renderMathInReader() {
+        if (!window.katex) {
+          return;
+        }
+        const mathNodes = readerContent.querySelectorAll('.md-math-inline[data-math], .md-math-block[data-math]');
+        for (const el of mathNodes) {
+          const expr = el.getAttribute('data-math');
+          if (!expr) continue;
+          const isBlock = el.classList.contains('md-math-block');
+          try {
+            window.katex.render(expr, el, { displayMode: isBlock, throwOnError: false });
+          } catch (_) {
+            // Keep source text fallback if rendering fails.
+          }
+        }
+      }
+
+      function triggerEnterAnimation(el) {
+        if (!el || prefersReducedMotion) return;
+        el.classList.remove('is-entering');
+        void el.offsetWidth;
+        el.classList.add('is-entering');
+      }
+
+      function attachMediaFallbacks() {
+        const mediaNodes = readerContent.querySelectorAll('img, video');
+        for (const media of mediaNodes) {
+          if (media.tagName === 'IMG') {
+            media.classList.add('reader-media-img');
+            if (media.complete && media.naturalWidth > 0) {
+              media.classList.add('is-loaded');
+            } else {
+              media.addEventListener('load', () => {
+                media.classList.add('is-loaded');
+              });
+            }
+          }
+          media.addEventListener('error', () => {
+            if (!media.parentNode) return;
+            const rawSrc = media.getAttribute('data-raw-src') || media.getAttribute('src') || '';
+            let label = media.tagName === 'VIDEO' ? '视频位置不存在或无法加载' : '图片位置不存在或无法加载';
+            if (media.tagName === 'VIDEO' && media.error) {
+              if (media.error.code === 4) {
+                label = '视频不存在或当前浏览器不支持该视频编码';
+              } else if (media.error.code === 3) {
+                label = '视频解码失败';
+              }
+            }
+            const box = document.createElement('div');
+            box.className = 'reader-media-fallback';
+            box.textContent = `${label}：${rawSrc}`;
+            media.replaceWith(box);
+          });
+        }
+      }
+
+      function copyTextToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(text);
+        }
+        return new Promise((resolve, reject) => {
+          const area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', '');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          try {
+            const ok = document.execCommand('copy');
+            document.body.removeChild(area);
+            if (ok) resolve();
+            else reject(new Error('copy failed'));
+          } catch (err) {
+            document.body.removeChild(area);
+            reject(err);
+          }
+        });
+      }
+
+      function enhanceCodeBlocks() {
+        const blocks = readerContent.querySelectorAll('pre');
+        for (const pre of blocks) {
+          if (!pre.parentNode || pre.parentElement.classList.contains('code-block-wrap')) {
+            continue;
+          }
+          const wrap = document.createElement('div');
+          wrap.className = 'code-block-wrap';
+          pre.parentNode.insertBefore(wrap, pre);
+          wrap.appendChild(pre);
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'code-copy-btn';
+          btn.textContent = '复制';
+          let resetTimer = 0;
+          btn.addEventListener('click', () => {
+            const codeEl = pre.querySelector('code');
+            const text = codeEl ? codeEl.textContent : pre.textContent;
+            copyTextToClipboard(text || '').then(() => {
+              btn.textContent = '已复制';
+              btn.classList.add('is-copied');
+              window.clearTimeout(resetTimer);
+              resetTimer = window.setTimeout(() => {
+                btn.textContent = '复制';
+                btn.classList.remove('is-copied');
+              }, 1400);
+            }).catch(() => {
+              btn.textContent = '复制失败';
+              window.clearTimeout(resetTimer);
+              resetTimer = window.setTimeout(() => {
+                btn.textContent = '复制';
+              }, 1400);
+            });
+          });
+          wrap.appendChild(btn);
+        }
+      }
+
+      function makeHeadingId(text, usedIds) {
+        const base = text
+          .trim()
+          .toLowerCase()
+          .replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'section';
+        let id = base;
+        let idx = 2;
+        while (usedIds.has(id)) {
+          id = `${base}-${idx}`;
+          idx += 1;
+        }
+        usedIds.add(id);
+        return id;
+      }
+
+      function buildTocAndHeadingIds() {
+        readerToc.innerHTML = '';
+        activeTocEntries = [];
+        activeTocLinks = new Map();
+        const headings = Array.from(readerContent.querySelectorAll('h1, h2, h3, h4, h5, h6'));
+        if (!headings.length) {
+          return;
+        }
+        const usedIds = new Set();
+        const tocEntries = [];
+        const hasH2OrLower = headings.some((h) => Number(h.tagName.slice(1)) >= 2);
+
+        for (const heading of headings) {
+          const level = Number(heading.tagName.slice(1));
+          const text = heading.textContent.trim();
+          const id = makeHeadingId(text, usedIds);
+          heading.id = id;
+          if ((hasH2OrLower && level >= 2 && level <= 4) || (!hasH2OrLower && level <= 3)) {
+            tocEntries.push({ id, level, text });
+          }
+        }
+
+        if (tocEntries.length < 2) {
+          return;
+        }
+
+        const minLevel = Math.min(...tocEntries.map((item) => item.level));
+        const tocBox = document.createElement('div');
+        tocBox.className = 'reader-toc';
+        const defaultOpen = tocEntries.length <= 12;
+        if (defaultOpen) {
+          tocBox.classList.add('is-open');
+        }
+
+        const summaryBtn = document.createElement('button');
+        summaryBtn.type = 'button';
+        summaryBtn.className = 'reader-toc-summary';
+        summaryBtn.setAttribute('aria-expanded', String(defaultOpen));
+
+        const caret = document.createElement('span');
+        caret.className = 'reader-toc-caret';
+        caret.setAttribute('aria-hidden', 'true');
+        caret.textContent = '▾';
+
+        const summaryText = document.createElement('span');
+        summaryText.textContent = `目录（${tocEntries.length} 节）`;
+        summaryBtn.appendChild(caret);
+        summaryBtn.appendChild(summaryText);
+        summaryBtn.addEventListener('click', () => {
+          const open = !tocBox.classList.contains('is-open');
+          tocBox.classList.toggle('is-open', open);
+          summaryBtn.setAttribute('aria-expanded', String(open));
+        });
+
+        const wrap = document.createElement('div');
+        wrap.className = 'reader-toc-wrap';
+        const inner = document.createElement('div');
+        inner.className = 'reader-toc-inner';
+
+        const list = document.createElement('ul');
+        list.className = 'reader-toc-list';
+
+        for (const entry of tocEntries) {
+          const li = document.createElement('li');
+          li.className = 'reader-toc-item';
+          li.style.paddingLeft = `${(entry.level - minLevel) * 14}px`;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'reader-toc-link';
+          btn.textContent = entry.text;
+          btn.addEventListener('click', () => {
+            const target = document.getElementById(entry.id);
+            if (target) {
+              target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+            }
+          });
+
+          activeTocLinks.set(entry.id, btn);
+          li.appendChild(btn);
+          list.appendChild(li);
+        }
+
+        activeTocEntries = tocEntries;
+        inner.appendChild(list);
+        wrap.appendChild(inner);
+        tocBox.appendChild(summaryBtn);
+        tocBox.appendChild(wrap);
+        readerToc.appendChild(tocBox);
+      }
+
+      function scrollToDocAnchor(anchor) {
+        if (!anchor) return;
+        let decoded = anchor;
+        try {
+          decoded = decodeURIComponent(anchor);
+        } catch (_) {
+          // Keep raw anchor if URI decoding fails.
+        }
+        const direct = document.getElementById(decoded);
+        if (direct) {
+          direct.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        const normalized = decoded.trim().toLowerCase().replace(/[^\w\u4e00-\u9fa5-]+/g, '-').replace(/^-+|-+$/g, '');
+        const fallback = normalized ? document.getElementById(normalized) : null;
+        if (fallback) {
+          fallback.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      function renderReaderFooter(docPath) {
+        readerFooter.innerHTML = '';
+        const idx = orderedDocs.findIndex((d) => d.path === docPath);
+        const footer = document.createElement('div');
+        footer.className = 'reader-footer';
+
+        const actionRow = document.createElement('div');
+        actionRow.className = 'reader-footer-nav';
+
+        const backLink = document.createElement('a');
+        backLink.className = 'reader-nav-btn';
+        backLink.href = '#';
+        backLink.textContent = '← 返回列表';
+
+        const topBtn = document.createElement('button');
+        topBtn.type = 'button';
+        topBtn.className = 'reader-nav-btn';
+        topBtn.textContent = '↑ 返回顶部';
+        topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+        actionRow.appendChild(backLink);
+        actionRow.appendChild(topBtn);
+        footer.appendChild(actionRow);
+
+        if (idx >= 0) {
+          const prevDoc = idx > 0 ? orderedDocs[idx - 1] : null;
+          const nextDoc = idx < orderedDocs.length - 1 ? orderedDocs[idx + 1] : null;
+          if (prevDoc || nextDoc) {
+            const pagerRow = document.createElement('div');
+            pagerRow.className = 'reader-footer-nav';
+
+            if (prevDoc) {
+              const prevLink = document.createElement('a');
+              prevLink.className = 'reader-nav-btn';
+              prevLink.href = `#read=${encodeURIComponent(prevDoc.path)}`;
+              prevLink.textContent = `上一篇：${prevDoc.title}`;
+              pagerRow.appendChild(prevLink);
+            } else {
+              pagerRow.appendChild(document.createElement('span'));
+            }
+
+            if (nextDoc) {
+              const nextLink = document.createElement('a');
+              nextLink.className = 'reader-nav-btn';
+              nextLink.href = `#read=${encodeURIComponent(nextDoc.path)}`;
+              nextLink.textContent = `下一篇：${nextDoc.title}`;
+              pagerRow.appendChild(nextLink);
+            }
+
+            footer.appendChild(pagerRow);
+          }
+        }
+
+        readerFooter.appendChild(footer);
+      }
+
+      function renderMissingView(targetPath) {
+        readerToc.innerHTML = '';
+        readerFooter.innerHTML = '';
+        readerPath.textContent = targetPath || '(空路径)';
+
+        readerContent.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'reader-missing';
+
+        const title = document.createElement('h1');
+        title.className = 'reader-missing-title';
+        title.textContent = '位置不存在';
+
+        const desc = document.createElement('p');
+        desc.className = 'reader-missing-path';
+        desc.textContent = `未能找到对应的已收录文档或页面位置：${targetPath || '(空路径)'}`;
+
+        const actions = document.createElement('div');
+        actions.className = 'reader-missing-actions';
+
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'reader-nav-btn';
+        prevBtn.textContent = '← 返回上一页';
+        prevBtn.addEventListener('click', () => {
+          if (window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.hash = '';
+          }
+        });
+
+        const homeBtn = document.createElement('a');
+        homeBtn.className = 'reader-nav-btn';
+        homeBtn.href = '#';
+        homeBtn.textContent = '返回文档列表';
+
+        actions.appendChild(prevBtn);
+        actions.appendChild(homeBtn);
+        box.appendChild(title);
+        box.appendChild(desc);
+        box.appendChild(actions);
+        readerContent.appendChild(box);
+
+        document.title = '位置不存在 - 卷七彩';
+        window.scrollTo(0, 0);
+      }
+
+      function loadInitialDocs() {
+        if (!Array.isArray(window.BLOGS_DATA)) {
+          return;
+        }
+        for (const item of window.BLOGS_DATA) {
+          const path = normalizePosix(item.path);
+          docsMap.set(path, {
+            path,
+            title: item.title || extractTitle(item.content || '', path),
+            mtime: item.mtime || 0,
+            content: item.content || '',
+          });
+        }
+      }
+
+      function buildDocsTree(docs) {
+        const root = { dirs: new Map(), files: [] };
+        for (const doc of docs) {
+          const parts = doc.path.split('/');
+          let node = root;
+          for (let idx = 0; idx < parts.length - 1; idx += 1) {
+            const dirName = parts[idx];
+            if (!node.dirs.has(dirName)) {
+              node.dirs.set(dirName, { dirs: new Map(), files: [] });
+            }
+            node = node.dirs.get(dirName);
+          }
+          node.files.push({ doc, fileName: parts[parts.length - 1] });
+        }
+        return root;
+      }
+
+      function renderTreeNode(node, container) {
+        const sortedFiles = node.files.slice().sort((a, b) => {
+          if (a.fileName === 'README.md') return -1;
+          if (b.fileName === 'README.md') return 1;
+          return a.fileName.localeCompare(b.fileName, 'zh-CN');
+        });
+
+        for (const { doc, fileName } of sortedFiles) {
+          const link = document.createElement('a');
+          link.className = 'tree-file-link';
+          link.href = `#read=${encodeURIComponent(doc.path)}`;
+
+          const titleEl = document.createElement('span');
+          titleEl.textContent = doc.title;
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'tree-file-name';
+          nameEl.textContent = fileName;
+
+          link.appendChild(titleEl);
+          link.appendChild(nameEl);
+          container.appendChild(link);
+        }
+
+        const sortedDirs = Array.from(node.dirs.entries()).sort((a, b) => a[0].localeCompare(b[0], 'zh-CN'));
+        for (const [dirName, childNode] of sortedDirs) {
+          const folder = document.createElement('div');
+          folder.className = 'tree-folder is-open';
+
+          const folderBtn = document.createElement('button');
+          folderBtn.type = 'button';
+          folderBtn.className = 'tree-folder-name';
+          folderBtn.setAttribute('aria-expanded', 'true');
+
+          const caret = document.createElement('span');
+          caret.className = 'tree-folder-caret';
+          caret.setAttribute('aria-hidden', 'true');
+          caret.textContent = '▾';
+
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = `${dirName}/`;
+
+          folderBtn.appendChild(caret);
+          folderBtn.appendChild(labelSpan);
+          folderBtn.addEventListener('click', () => {
+            const open = !folder.classList.contains('is-open');
+            folder.classList.toggle('is-open', open);
+            folderBtn.setAttribute('aria-expanded', String(open));
+          });
+
+          const wrap = document.createElement('div');
+          wrap.className = 'tree-children-wrap';
+          const inner = document.createElement('div');
+          inner.className = 'tree-children-inner';
+          const childrenBox = document.createElement('div');
+          childrenBox.className = 'tree-children';
+          renderTreeNode(childNode, childrenBox);
+
+          inner.appendChild(childrenBox);
+          wrap.appendChild(inner);
+          folder.appendChild(folderBtn);
+          folder.appendChild(wrap);
+          container.appendChild(folder);
+        }
+      }
+
+      function applyViewMode(mode, animate) {
+        viewMode = mode === 'tree' ? 'tree' : 'list';
+        btnList.classList.toggle('is-active', viewMode === 'list');
+        btnTree.classList.toggle('is-active', viewMode === 'tree');
+        btnList.setAttribute('aria-pressed', String(viewMode === 'list'));
+        btnTree.setAttribute('aria-pressed', String(viewMode === 'tree'));
+        mdGrid.classList.toggle('is-hidden', viewMode !== 'list');
+        mdTree.classList.toggle('is-hidden', viewMode !== 'tree');
+        if (animate) {
+          triggerEnterAnimation(viewMode === 'list' ? mdGrid : mdTree);
+        }
+        try {
+          localStorage.setItem(VIEW_MODE_KEY, viewMode);
+        } catch (_) {
+          // Ignore storage errors on restricted file:// origins.
+        }
+      }
+
+      function formatDocDate(mtime) {
+        if (!Number.isFinite(mtime) || mtime <= 0) {
+          return '';
+        }
+        const d = new Date(mtime);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function extractSearchSnippet(content, queryLower) {
+        if (!content || !queryLower) return '';
+        const plain = content.replace(/\s+/g, ' ').trim();
+        const idx = plain.toLowerCase().indexOf(queryLower);
+        if (idx < 0) return '';
+        const start = Math.max(0, idx - 18);
+        const end = Math.min(plain.length, idx + queryLower.length + 42);
+        const prefix = start > 0 ? '…' : '';
+        const suffix = end < plain.length ? '…' : '';
+        return `${prefix}${plain.slice(start, end)}${suffix}`;
+      }
+
+      function createDocCardElement(doc, staggerIdx, snippetText) {
+        const card = document.createElement('a');
+        card.className = 'md-card';
+        if (!prefersReducedMotion && staggerIdx >= 0) {
+          card.classList.add('is-stagger');
+          card.style.setProperty('--card-delay', `${Math.min(staggerIdx, 14) * 22}ms`);
+        }
+        card.href = `#read=${encodeURIComponent(doc.path)}`;
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'md-card-title';
+        titleEl.textContent = doc.title;
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'md-card-meta';
+
+        const pathEl = document.createElement('div');
+        pathEl.className = 'md-card-path';
+        pathEl.textContent = doc.path;
+        metaEl.appendChild(pathEl);
+
+        const dateText = formatDocDate(doc.mtime);
+        if (dateText) {
+          const dateEl = document.createElement('div');
+          dateEl.className = 'md-card-date';
+          dateEl.textContent = dateText;
+          metaEl.appendChild(dateEl);
+        }
+
+        card.appendChild(titleEl);
+        if (snippetText) {
+          const snippetEl = document.createElement('div');
+          snippetEl.className = 'search-snippet';
+          snippetEl.textContent = snippetText;
+          card.appendChild(snippetEl);
+        }
+        card.appendChild(metaEl);
+        return card;
+      }
+
+      let currentSearchQuery = '';
+
+      function runHomeSearch(rawQuery) {
+        currentSearchQuery = (rawQuery || '').trim();
+        if (searchClear) {
+          searchClear.classList.toggle('is-hidden', !currentSearchQuery);
+        }
+
+        if (!currentSearchQuery) {
+          if (searchStatus) {
+            searchStatus.classList.add('is-hidden');
+            searchStatus.textContent = '';
+          }
+          if (searchGrid) {
+            searchGrid.classList.add('is-hidden');
+            searchGrid.innerHTML = '';
+          }
+          if (recentSection) {
+            recentSection.classList.remove('is-hidden');
+          }
+          updateArchiveReveal();
+          updateProfileDock();
+          return;
+        }
+
+        const qLower = currentSearchQuery.toLowerCase();
+        const matches = [];
+        for (const doc of orderedDocs) {
+          const titleHit = doc.title.toLowerCase().includes(qLower);
+          const pathHit = doc.path.toLowerCase().includes(qLower);
+          const snippet = extractSearchSnippet(doc.content, qLower);
+          if (!titleHit && !pathHit && !snippet) continue;
+          const score = titleHit ? 3 : (pathHit ? 2 : 1);
+          matches.push({ doc, score, snippet: (!titleHit && !pathHit) ? snippet : '' });
+        }
+
+        matches.sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          const mtimeDiff = (b.doc.mtime || 0) - (a.doc.mtime || 0);
+          if (mtimeDiff !== 0) return mtimeDiff;
+          return a.doc.path.localeCompare(b.doc.path, 'zh-CN');
+        });
+
+        if (recentSection) {
+          recentSection.classList.add('is-hidden');
+        }
+        if (searchStatus) {
+          searchStatus.classList.remove('is-hidden');
+          searchStatus.textContent = matches.length
+            ? `找到 ${matches.length} 篇相关笔记`
+            : `未找到包含“${currentSearchQuery}”的笔记`;
+        }
+        if (searchGrid) {
+          searchGrid.innerHTML = '';
+          if (matches.length) {
+            searchGrid.classList.remove('is-hidden');
+            for (const item of matches) {
+              searchGrid.appendChild(createDocCardElement(item.doc, -1, item.snippet));
+            }
+          } else {
+            searchGrid.classList.add('is-hidden');
+          }
+        }
+        updateArchiveReveal();
+        updateProfileDock();
+      }
+
+      function renderCards(statusNote) {
+        const allDocs = Array.from(docsMap.values());
+        orderedDocs = allDocs.slice().sort((a, b) => {
+          if (a.path === 'README.md') return -1;
+          if (b.path === 'README.md') return 1;
+          return a.path.localeCompare(b.path, 'zh-CN');
+        });
+
+        if (recentGrid) {
+          const recentDocs = allDocs.slice().sort((a, b) => {
+            const diff = (b.mtime || 0) - (a.mtime || 0);
+            if (diff !== 0) return diff;
+            return a.path.localeCompare(b.path, 'zh-CN');
+          }).slice(0, 4);
+
+          recentGrid.innerHTML = '';
+          recentDocs.forEach((doc, idx) => {
+            recentGrid.appendChild(createDocCardElement(doc, idx));
+          });
+        }
+
+        mdGrid.innerHTML = '';
+        orderedDocs.forEach((doc, idx) => {
+          mdGrid.appendChild(createDocCardElement(doc, idx));
+        });
+
+        mdTree.innerHTML = '';
+        const treeControls = document.createElement('div');
+        treeControls.className = 'tree-controls';
+
+        const setAllFolders = (open) => {
+          for (const folder of mdTree.querySelectorAll('.tree-folder')) {
+            folder.classList.toggle('is-open', open);
+            const btn = folder.querySelector(':scope > .tree-folder-name');
+            if (btn) {
+              btn.setAttribute('aria-expanded', String(open));
+            }
+          }
+        };
+
+        const expandAllBtn = document.createElement('button');
+        expandAllBtn.type = 'button';
+        expandAllBtn.className = 'tree-action-btn';
+        expandAllBtn.textContent = '全部展开';
+        expandAllBtn.addEventListener('click', () => setAllFolders(true));
+
+        const collapseAllBtn = document.createElement('button');
+        collapseAllBtn.type = 'button';
+        collapseAllBtn.className = 'tree-action-btn';
+        collapseAllBtn.textContent = '全部折叠';
+        collapseAllBtn.addEventListener('click', () => setAllFolders(false));
+
+        treeControls.appendChild(expandAllBtn);
+        treeControls.appendChild(collapseAllBtn);
+        mdTree.appendChild(treeControls);
+        renderTreeNode(buildDocsTree(orderedDocs), mdTree);
+
+        blogsStatus.textContent = statusNote || `全部文档 · 共 ${orderedDocs.length} 篇`;
+      }
+
+      function updateReadingEffects() {
+        if (!isReaderActive) {
+          if (readingProgress) readingProgress.classList.add('is-hidden');
+          if (readingProgressBar) readingProgressBar.style.transform = 'scaleX(0)';
+          return;
+        }
+        if (readingProgress) readingProgress.classList.remove('is-hidden');
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+        if (readingProgressBar) {
+          readingProgressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        }
+
+        if (activeTocEntries.length) {
+          let activeId = activeTocEntries[0].id;
+          for (const entry of activeTocEntries) {
+            const el = document.getElementById(entry.id);
+            if (!el) continue;
+            if (el.getBoundingClientRect().top <= 96) {
+              activeId = entry.id;
+            } else {
+              break;
+            }
+          }
+          for (const [id, btn] of activeTocLinks.entries()) {
+            btn.classList.toggle('is-active-toc', id === activeId);
+          }
+        }
+      }
+
+      let scrollTicking = false;
+      function canDockProfileCard() {
+        if (isReaderActive || !profileSlot || !profileCard) return false;
+        if (window.innerWidth <= window.innerHeight) return false;
+        if (window.innerWidth < 1200) return false;
+        const slotRect = profileSlot.getBoundingClientRect();
+        return slotRect.left >= 204;
+      }
+
+      let dockState = 'flow';
+      let morphRafId = 0;
+      let morphMode = 'none';
+      let prevScrollY = 0;
+      let wasDockable = false;
+
+      function stopProfileMorphFx() {
+        if (morphRafId) {
+          window.cancelAnimationFrame(morphRafId);
+          morphRafId = 0;
+        }
+        morphMode = 'none';
+        if (profileMorphFx) {
+          profileMorphFx.classList.add('is-hidden');
+          profileMorphFx.innerHTML = '';
+        }
+        if (profileCard) {
+          profileCard.style.clipPath = '';
+          profileCard.style.opacity = '';
+          profileCard.style.transform = '';
+          profileCard.style.borderColor = '';
+          profileCard.style.boxShadow = '';
+        }
+      }
+
+      function resetProfileCardFlow() {
+        stopProfileMorphFx();
+        dockState = 'flow';
+        if (!profileSlot || !profileCard) return;
+        profileSlot.style.height = '';
+        profileCard.classList.remove('is-floating', 'is-docked');
+        profileCard.style.left = '';
+        profileCard.style.top = '';
+        profileCard.style.width = '';
+        profileCard.style.padding = '';
+        if (profileAvatar) {
+          profileAvatar.style.width = '';
+          profileAvatar.style.height = '';
+        }
+      }
+
+      function syncMorphSvgBox(left, top, w, h) {
+        if (!profileMorphFx) return;
+        profileMorphFx.style.left = `${left.toFixed(1)}px`;
+        profileMorphFx.style.top = `${top.toFixed(1)}px`;
+        profileMorphFx.style.width = `${w.toFixed(1)}px`;
+        profileMorphFx.style.height = `${h.toFixed(1)}px`;
+        profileMorphFx.setAttribute('viewBox', `0 0 ${w.toFixed(1)} ${h.toFixed(1)}`);
+      }
+
+      function playCardDropletExpand() {
+        if (!profileCard || !profileMorphFx) return;
+        stopProfileMorphFx();
+        morphMode = 'expanding';
+        const w = profileCard.offsetWidth || 220;
+        const h = profileCard.offsetHeight || 189;
+        const cx = w / 2;
+        const cy = h / 2;
+        const minSide = Math.min(w, h);
+        const startD = minSide * 0.84;
+
+        profileCard.style.borderColor = 'transparent';
+        profileCard.style.boxShadow = 'none';
+        profileMorphFx.classList.remove('is-hidden');
+
+        const duration = 250;
+        const startTime = performance.now();
+
+        const step = (now) => {
+          if (morphMode !== 'expanding') return;
+          const u = Math.min(1, (now - startTime) / duration);
+          const wNow = profileCard.offsetWidth || w;
+          const hNow = profileCard.offsetHeight || h;
+          const startDNow = Math.min(wNow, hNow) * 0.84;
+          const left = parseFloat(profileCard.style.left) || 0;
+          const top = parseFloat(profileCard.style.top) || 0;
+          syncMorphSvgBox(left, top, wNow, hNow);
+
+          let cw;
+          let ch;
+          let rx;
+
+          if (u < 0.45) {
+            const p1 = 1 - Math.pow(1 - u / 0.5, 2.4);
+            cw = 6 + (startDNow - 6) * p1;
+            ch = cw;
+            rx = cw / 2;
+          } else {
+            const p2 = 1 - Math.pow(1 - (u - 0.5) / 0.5, 3);
+            cw = startDNow + (wNow - startDNow) * p2;
+            ch = startDNow + (hNow - startDNow) * p2;
+            rx = (startDNow / 2) * (1 - p2);
+          }
+
+          const x = (wNow - cw) / 2;
+          const yPos = (hNow - ch) / 2;
+          const sx = x + 0.5;
+          const sy = yPos + 0.5;
+          const sw = Math.max(1, cw - 1);
+          const sh = Math.max(1, ch - 1);
+          const srx = Math.max(0, rx - 0.5);
+          const cardOpacity = Math.min(1, u / 0.14);
+
+          profileCard.style.clipPath = `inset(${yPos.toFixed(1)}px ${(wNow - x - cw).toFixed(1)}px ${(hNow - yPos - ch).toFixed(1)}px ${x.toFixed(1)}px round ${rx.toFixed(1)}px)`;
+          profileCard.style.opacity = cardOpacity.toFixed(3);
+
+          profileMorphFx.innerHTML =
+            `<rect x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" rx="${srx.toFixed(1)}" ry="${srx.toFixed(1)}" fill="none" stroke="#000000" stroke-width="1"/>`;
+
+          if (u < 1) {
+            morphRafId = window.requestAnimationFrame(step);
+          } else {
+            stopProfileMorphFx();
+          }
+        };
+
+        morphRafId = window.requestAnimationFrame(step);
+      }
+
+      function playCardScrollCollapse() {
+        if (!profileCard || !profileMorphFx) {
+          resetProfileCardFlow();
+          return;
+        }
+        const rect = profileCard.getBoundingClientRect();
+        const w = rect.width || profileCard.offsetWidth || 220;
+        const h = rect.height || profileCard.offsetHeight || 189;
+        const left = rect.left;
+        const top = rect.top;
+
+        stopProfileMorphFx();
+        morphMode = 'collapsing';
+        dockState = 'collapsing';
+
+        profileCard.style.borderColor = 'transparent';
+        profileCard.style.boxShadow = 'none';
+        profileMorphFx.classList.remove('is-hidden');
+        syncMorphSvgBox(left, top, w, h);
+
+        const duration = 480;
+        const startTime = performance.now();
+
+        const step = (now) => {
+          if (morphMode !== 'collapsing') return;
+          const u = Math.min(1, (now - startTime) / duration);
+
+          if (u < 0.68) {
+            const t1 = u / 0.68;
+            const p1 = t1 < 0.5 ? 4 * t1 * t1 * t1 : 1 - Math.pow(-2 * t1 + 2, 3) / 2;
+            const insetX = (w / 2 - 0.5) * p1;
+            const scaleX = 1 - 0.08 * p1;
+            const sx = insetX + 0.5;
+            const sw = Math.max(0, w - 2 * insetX - 1);
+
+            profileCard.style.clipPath = `inset(0px ${insetX.toFixed(1)}px 0px ${insetX.toFixed(1)}px)`;
+            profileCard.style.transform = `scaleX(${scaleX.toFixed(4)})`;
+            profileCard.style.opacity = '1';
+
+            if (sw > 0.8) {
+              profileMorphFx.innerHTML =
+                `<rect x="${sx.toFixed(1)}" y="0.5" width="${sw.toFixed(1)}" height="${(h - 1).toFixed(1)}" fill="none" stroke="#000000" stroke-width="1"/>`;
+            } else {
+              profileMorphFx.innerHTML =
+                `<line x1="${(w / 2).toFixed(1)}" y1="0" x2="${(w / 2).toFixed(1)}" y2="${h.toFixed(1)}" stroke="#000000" stroke-width="1"/>`;
+            }
+          } else {
+            const t2 = (u - 0.68) / 0.32;
+            const p2 = t2 * t2;
+            const halfH = (h / 2) * (1 - p2);
+            const y1 = (h / 2) - halfH;
+            const y2 = (h / 2) + halfH;
+            const alpha = 1 - p2;
+
+            profileCard.style.opacity = '0';
+            profileMorphFx.innerHTML =
+              `<line x1="${(w / 2).toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(w / 2).toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#000000" stroke-width="1" opacity="${alpha.toFixed(3)}"/>`;
+          }
+
+          if (u < 1) {
+            morphRafId = window.requestAnimationFrame(step);
+          } else {
+            resetProfileCardFlow();
+          }
+        };
+
+        morphRafId = window.requestAnimationFrame(step);
+      }
+
+      let snapRafId = 0;
+      let isAutoSnapping = false;
+      let snapCooldownUntil = 0;
+      let lastSnapTarget = 0;
+
+      function getLayoutTop(el) {
+        let top = 0;
+        let cur = el;
+        while (cur) {
+          top += cur.offsetTop || 0;
+          cur = cur.offsetParent;
+        }
+        return top;
+      }
+
+      function getArchiveSnapY() {
+        if (!blogsSection || isReaderActive) return 0;
+        const top = getLayoutTop(blogsSection);
+        return Math.max(0, Math.round(top - 48));
+      }
+
+      let snapProgress = 0;
+
+      function cancelAutoSnap() {
+        if (snapRafId) {
+          window.cancelAnimationFrame(snapRafId);
+          snapRafId = 0;
+        }
+        isAutoSnapping = false;
+        snapProgress = 0;
+      }
+
+      function updateProfileDock() {
+        if (!profileSlot || !profileCard) return;
+        const y = window.scrollY || 0;
+        const scrollStart = 12;
+        const canDock = canDockProfileCard();
+
+        if (!canDock) {
+          wasDockable = false;
+          if (isReaderActive || prefersReducedMotion || y <= scrollStart) {
+            resetProfileCardFlow();
+            prevScrollY = y;
+            return;
+          }
+          if (dockState === 'docked') {
+            playCardScrollCollapse();
+          } else if (dockState !== 'collapsing') {
+            resetProfileCardFlow();
+          }
+          prevScrollY = y;
+          return;
+        }
+
+        if (y <= scrollStart) {
+          wasDockable = true;
+          resetProfileCardFlow();
+          baseProfileHeight = profileCard.offsetHeight;
+          prevScrollY = y;
+          return;
+        }
+
+        if (!profileCard.classList.contains('is-floating')) {
+          baseProfileHeight = profileCard.offsetHeight;
+        }
+        if (!baseProfileHeight) {
+          baseProfileHeight = profileCard.offsetHeight;
+        }
+
+        const snapY = getArchiveSnapY();
+        const morphTarget = snapY > 200 ? Math.round(snapY * 0.85) : Math.max(240, Math.min(360, Math.round(window.innerHeight * 0.36)));
+        const scrollRange = Math.max(220, morphTarget - scrollStart);
+
+        const slotRect = profileSlot.getBoundingClientRect();
+        const docTop = slotRect.top + y;
+        const rawProgress = Math.min(1, Math.max(0, (y - scrollStart) / scrollRange));
+        const ease = prefersReducedMotion
+          ? (rawProgress >= 0.5 ? 1 : 0)
+          : (1 - Math.pow(1 - rawProgress, 2.2));
+
+        const startLeft = slotRect.left;
+        const startWidth = slotRect.width;
+        const startTop = docTop - scrollStart;
+        const dockWidth = Math.min(220, Math.max(176, startLeft - 44));
+        const dockLeft = Math.max(20, startLeft - 28 - dockWidth);
+        const dockTop = Math.min(48, Math.max(28, docTop));
+
+        const curLeft = startLeft + (dockLeft - startLeft) * ease;
+        const curTop = startTop + (dockTop - startTop) * ease;
+        const curWidth = startWidth + (dockWidth - startWidth) * ease;
+        const curPadY = 24 + (20 - 24) * ease;
+        const curPadX = 28 + (18 - 28) * ease;
+        const curAvatar = 92 + (72 - 92) * ease;
+
+        const isResumingCollapse = dockState === 'collapsing';
+        const jumpedFromFlow = dockState === 'flow' && (!wasDockable || (y - prevScrollY > 140 && !isAutoSnapping));
+
+        profileSlot.style.height = `${baseProfileHeight}px`;
+        profileCard.classList.add('is-floating');
+        profileCard.classList.toggle('is-docked', curWidth <= 360 || ease >= 0.55);
+        profileCard.style.left = `${curLeft.toFixed(1)}px`;
+        profileCard.style.top = `${curTop.toFixed(1)}px`;
+        profileCard.style.width = `${curWidth.toFixed(1)}px`;
+        profileCard.style.padding = `${curPadY.toFixed(1)}px ${curPadX.toFixed(1)}px`;
+        if (profileAvatar) {
+          profileAvatar.style.width = `${curAvatar.toFixed(1)}px`;
+          profileAvatar.style.height = `${curAvatar.toFixed(1)}px`;
+        }
+
+        if (!prefersReducedMotion && (isResumingCollapse || jumpedFromFlow)) {
+          playCardDropletExpand();
+        }
+
+        dockState = 'docked';
+        wasDockable = true;
+        prevScrollY = y;
+      }
+
+      function updateArchiveReveal() {
+        if (!blogsSection || isReaderActive) return;
+        if (prefersReducedMotion || currentSearchQuery) {
+          if (heroBackdrop) {
+            heroBackdrop.style.opacity = currentSearchQuery ? '0.25' : '0';
+          }
+          if (homeLower) {
+            homeLower.style.opacity = '';
+            homeLower.style.transform = '';
+            homeLower.style.pointerEvents = '';
+          }
+          blogsSection.style.opacity = '1';
+          blogsSection.style.transform = 'none';
+          return;
+        }
+        const snapY = Math.max(180, getArchiveSnapY());
+        const y = window.scrollY || 0;
+        const raw = Math.min(1, Math.max(0, y / snapY));
+        const ease = 1 - Math.pow(1 - raw, 2);
+
+        if (heroBackdrop) {
+          heroBackdrop.style.opacity = Math.max(0, 1 - ease * 1.12).toFixed(3);
+        }
+
+        if (homeLower) {
+          homeLower.style.opacity = (1 - 0.92 * ease).toFixed(3);
+          homeLower.style.transform = `translateY(${(-14 * ease).toFixed(1)}px)`;
+          homeLower.style.pointerEvents = raw > 0.75 ? 'none' : '';
+        }
+
+        blogsSection.style.opacity = (0.08 + 0.92 * ease).toFixed(3);
+        blogsSection.style.transform = `translateY(${(18 * (1 - ease)).toFixed(1)}px)`;
+      }
+
+      function smoothSnapTo(targetY) {
+        cancelAutoSnap();
+        lastSnapTarget = targetY;
+        if (prefersReducedMotion) {
+          window.scrollTo(0, targetY);
+          updateProfileDock();
+          updateArchiveReveal();
+          return;
+        }
+        const startY = window.scrollY || 0;
+        const delta = targetY - startY;
+        if (Math.abs(delta) < 2) {
+          window.scrollTo(0, targetY);
+          updateProfileDock();
+          updateArchiveReveal();
+          return;
+        }
+        isAutoSnapping = true;
+        snapProgress = 0;
+        const duration = 450;
+        const startTime = performance.now();
+
+        const step = (now) => {
+          if (!isAutoSnapping) return;
+          const t = Math.min(1, (now - startTime) / duration);
+          snapProgress = t;
+          const ease = 1 - Math.pow(1 - t, 2.5);
+          window.scrollTo(0, startY + delta * ease);
+          updateProfileDock();
+          updateArchiveReveal();
+          if (t < 1) {
+            snapRafId = window.requestAnimationFrame(step);
+          } else {
+            snapRafId = 0;
+            isAutoSnapping = false;
+            snapProgress = 1;
+            snapCooldownUntil = Date.now() + 90;
+          }
+        };
+
+        snapRafId = window.requestAnimationFrame(step);
+      }
+
+      function handleHomeWheelSnap(event) {
+        if (isReaderActive || prefersReducedMotion || currentSearchQuery) return;
+        if (event.ctrlKey || event.metaKey) return;
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) return;
+
+        const y = window.scrollY || 0;
+        const snapY = getArchiveSnapY();
+        if (snapY < 120) return;
+
+        if (isAutoSnapping) {
+          const goingDown = event.deltaY > 0;
+          const targetIsDown = lastSnapTarget > 0;
+          if (goingDown !== targetIsDown) {
+            event.preventDefault();
+            smoothSnapTo(goingDown ? snapY : 0);
+            return;
+          }
+          if (snapProgress < 0.78 || Math.abs(event.deltaY) < 45) {
+            event.preventDefault();
+            return;
+          }
+          cancelAutoSnap();
+          return;
+        }
+
+        if (Date.now() < snapCooldownUntil && Math.abs(event.deltaY) < 45 && Math.abs(y - lastSnapTarget) < 60) {
+          event.preventDefault();
+          return;
+        }
+
+        if (event.deltaY > 0 && y < snapY - 16) {
+          event.preventDefault();
+          smoothSnapTo(snapY);
+          return;
+        }
+
+        if (event.deltaY < 0 && y > 16 && y <= snapY + 48) {
+          event.preventDefault();
+          smoothSnapTo(0);
+        }
+      }
+
+      function scheduleScrollEffects() {
+        if (scrollTicking) return;
+        scrollTicking = true;
+        window.requestAnimationFrame(() => {
+          scrollTicking = false;
+          if (isReaderActive) {
+            updateReadingEffects();
+          } else {
+            updateProfileDock();
+            updateArchiveReveal();
+          }
+        });
+      }
+
+      function playProfileBioIntro() {
+        if (!profileBio || hasPlayedHomeIntro || prefersReducedMotion) return;
+        hasPlayedHomeIntro = true;
+        const fullText = profileBio.textContent || '';
+        if (!fullText) return;
+        profileBio.textContent = '';
+        let idx = 0;
+        const step = () => {
+          idx += 1;
+          profileBio.textContent = fullText.slice(0, idx);
+          if (idx < fullText.length) {
+            window.setTimeout(step, 55);
+          }
+        };
+        window.setTimeout(step, 120);
+      }
+
+      function initBgGridCanvas() {
+        if (!bgGridCanvas || prefersReducedMotion) return;
+        const ctx = bgGridCanvas.getContext('2d');
+        if (!ctx) return;
+
+        const spacing = 44;
+        const radius = 130;
+        const maxShift = 5;
+        let width = 0;
+        let height = 0;
+        let canvasLeft = 0;
+        let canvasTop = 0;
+        let dpr = 1;
+        let pointerX = -9999;
+        let pointerY = -9999;
+        let curX = -9999;
+        let curY = -9999;
+        let pointerActive = false;
+        let strength = 0;
+        let targetStrength = 0;
+        let rafId = 0;
+
+        function resizeCanvas() {
+          const rect = bgGridCanvas.getBoundingClientRect();
+          canvasLeft = rect.left;
+          canvasTop = rect.top;
+          width = rect.width > 0 ? rect.width : (document.documentElement.clientWidth || window.innerWidth);
+          height = rect.height > 0 ? rect.height : (document.documentElement.clientHeight || window.innerHeight);
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          bgGridCanvas.width = Math.max(1, Math.round(width * dpr));
+          bgGridCanvas.height = Math.max(1, Math.round(height * dpr));
+          ctx.setTransform(bgGridCanvas.width / width, 0, 0, bgGridCanvas.height / height, 0, 0);
+          drawGrid();
+        }
+
+        function drawCornerCrosshair(cx, cy) {
+          const arm = 7;
+          const x = Math.round(cx) + 0.5;
+          const y = Math.round(cy) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x - arm, y);
+          ctx.lineTo(x + arm, y);
+          ctx.moveTo(x, y - arm);
+          ctx.lineTo(x, y + arm);
+          ctx.stroke();
+        }
+
+        function drawEdgeRulersAndCorners() {
+          ctx.lineWidth = 0.75;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+          ctx.font = '9px Consolas, "Courier New", monospace';
+
+          // Top & bottom horizontal ruler ticks
+          ctx.beginPath();
+          for (let x = 24; x < width - 20; x += 24) {
+            const px = Math.round(x) + 0.5;
+            const isMajor = x % 120 === 0;
+            const tickLen = isMajor ? 8 : 4;
+            ctx.moveTo(px, 0);
+            ctx.lineTo(px, tickLen);
+            ctx.moveTo(px, height);
+            ctx.lineTo(px, height - (isMajor ? 6 : 3));
+          }
+          // Left & right vertical ruler ticks
+          for (let y = 24; y < height - 20; y += 24) {
+            const py = Math.round(y) + 0.5;
+            const isMajor = y % 120 === 0;
+            const tickLen = isMajor ? 8 : 4;
+            ctx.moveTo(0, py);
+            ctx.lineTo(tickLen, py);
+            ctx.moveTo(width, py);
+            ctx.lineTo(width - (isMajor ? 6 : 3), py);
+          }
+          ctx.stroke();
+
+          ctx.textBaseline = 'top';
+          ctx.textAlign = 'left';
+          for (let x = 120; x < width - 48; x += 120) {
+            ctx.fillText(String(x), x + 3, 2);
+          }
+          for (let y = 120; y < height - 36; y += 120) {
+            ctx.fillText(String(y), 10, y - 4);
+          }
+
+          // 4 viewport corner crosshairs + viewport resolution tag
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
+          const m = 20;
+          drawCornerCrosshair(m, m);
+          drawCornerCrosshair(width - m, m);
+          drawCornerCrosshair(m, height - m);
+          drawCornerCrosshair(width - m, height - m);
+
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+          ctx.fillText(`${Math.round(width)}×${Math.round(height)}`, width - 32, height - 12);
+        }
+
+        function drawGrid() {
+          ctx.clearRect(0, 0, width, height);
+          drawEdgeRulersAndCorners();
+
+          const cols = Math.ceil(width / spacing) + 1;
+          const rows = Math.ceil(height / spacing) + 1;
+          const offsetX = ((width % spacing) || spacing) / 2;
+          const offsetY = ((height % spacing) || spacing) / 2;
+
+          const activePts = new Array(rows * cols);
+          const nearPts = [];
+
+          ctx.lineWidth = 0.75;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+          ctx.beginPath();
+
+          for (let r = 0; r < rows; r += 1) {
+            const baseY = offsetY + r * spacing;
+            for (let c = 0; c < cols; c += 1) {
+              const baseX = offsetX + c * spacing;
+              let dx = 0;
+              let dy = 0;
+              let dist = 9999;
+              if (strength > 0.005) {
+                const vx = baseX - curX;
+                const vy = baseY - curY;
+                dist = Math.hypot(vx, vy);
+                if (dist > 0.5 && dist < radius) {
+                  const push = (1 - dist / radius) * maxShift * strength;
+                  dx = (vx / dist) * push;
+                  dy = (vy / dist) * push;
+                }
+              }
+              const px = baseX + dx;
+              const py = baseY + dy;
+              const idx = r * cols + c;
+              if (strength > 0.01 && dist < radius) {
+                activePts[idx] = { x: px, y: py, dist };
+                nearPts.push(activePts[idx]);
+              }
+              const sx = Math.round(px) + 0.5;
+              const sy = Math.round(py) + 0.5;
+              ctx.moveTo(sx - 2.5, sy);
+              ctx.lineTo(sx + 2.5, sy);
+              ctx.moveTo(sx, sy - 2.5);
+              ctx.lineTo(sx, sy + 2.5);
+            }
+          }
+          ctx.stroke();
+
+          if (strength > 0.01 && nearPts.length) {
+            // 0.5px geometric mesh lines between neighboring crosses around cursor
+            ctx.lineWidth = 0.5;
+            for (let r = 0; r < rows; r += 1) {
+              for (let c = 0; c < cols; c += 1) {
+                const a = activePts[r * cols + c];
+                if (!a) continue;
+                const neighbors = [
+                  c + 1 < cols ? activePts[r * cols + (c + 1)] : null,
+                  r + 1 < rows ? activePts[(r + 1) * cols + c] : null,
+                  r + 1 < rows && c + 1 < cols ? activePts[(r + 1) * cols + (c + 1)] : null,
+                ];
+                for (const b of neighbors) {
+                  if (!b) continue;
+                  const avgDist = (a.dist + b.dist) * 0.5;
+                  const alpha = Math.max(0.02, (1 - avgDist / radius) * 0.22 * strength);
+                  ctx.strokeStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+                  ctx.beginPath();
+                  ctx.moveTo(a.x, a.y);
+                  ctx.lineTo(b.x, b.y);
+                  ctx.stroke();
+                }
+              }
+            }
+
+            // Connect nearest 4 crosses to the pointer and show live coordinates
+            nearPts.sort((p1, p2) => p1.dist - p2.dist);
+            const connectCount = Math.min(4, nearPts.length);
+            for (let i = 0; i < connectCount; i += 1) {
+              const p = nearPts[i];
+              const alpha = Math.max(0.03, (1 - p.dist / radius) * 0.24 * strength);
+              ctx.strokeStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(curX, curY);
+              ctx.lineTo(p.x, p.y);
+              ctx.stroke();
+            }
+
+            const coordText = `X:${Math.round(curX)} Y:${Math.round(curY)}`;
+            ctx.font = '10px Consolas, "Courier New", monospace';
+            const textW = ctx.measureText(coordText).width;
+            const labelX = curX + 14 + textW > width - 16 ? curX - textW - 14 : curX + 14;
+            const labelY = curY - 12 < 18 ? curY + 20 : curY - 10;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillStyle = `rgba(0, 0, 0, ${(0.48 * strength).toFixed(3)})`;
+            ctx.fillText(coordText, labelX, labelY);
+          }
+        }
+
+        function tick() {
+          rafId = 0;
+          if (pointerActive) {
+            curX += (pointerX - curX) * 0.25;
+            curY += (pointerY - curY) * 0.25;
+          }
+          strength += (targetStrength - strength) * 0.16;
+          drawGrid();
+          const settledPointer = !pointerActive || (Math.abs(pointerX - curX) < 0.3 && Math.abs(pointerY - curY) < 0.3);
+          const settledStrength = Math.abs(targetStrength - strength) < 0.005;
+          if (!settledPointer || !settledStrength) {
+            rafId = window.requestAnimationFrame(tick);
+          } else {
+            strength = targetStrength;
+            if (strength === 0) {
+              drawGrid();
+            }
+          }
+        }
+
+        function requestTick() {
+          if (!rafId) {
+            rafId = window.requestAnimationFrame(tick);
+          }
+        }
+
+        window.addEventListener('pointermove', (event) => {
+          pointerX = event.clientX - canvasLeft;
+          pointerY = event.clientY - canvasTop;
+          if (!pointerActive) {
+            curX = pointerX;
+            curY = pointerY;
+          }
+          pointerActive = true;
+          targetStrength = 1;
+          requestTick();
+        }, { passive: true });
+
+        window.addEventListener('pointerleave', () => {
+          pointerActive = false;
+          targetStrength = 0;
+          requestTick();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(resizeCanvas);
+          ro.observe(bgGridCanvas);
+        }
+        resizeCanvas();
+      }
+
+      function syncRoute() {
+        const hash = window.location.hash || '';
+        const isReadRoute = hash.startsWith('#read=');
+        const isMissingRoute = hash.startsWith('#missing=');
+
+        if (isReadRoute || isMissingRoute) {
+          const enteringReader = !isReaderActive;
+          if (enteringReader) {
+            homeScrollY = window.scrollY || 0;
+          }
+          cancelAutoSnap();
+          isReaderActive = true;
+          if (heroBackdrop) heroBackdrop.classList.add('is-hidden');
+          homeView.classList.add('is-hidden');
+          resetProfileCardFlow();
+          readerView.classList.remove('is-hidden');
+          triggerEnterAnimation(readerView);
+
+          let targetPath = '';
+          try {
+            targetPath = decodeURIComponent(hash.slice(isReadRoute ? 6 : 9));
+          } catch (_) {
+            targetPath = hash.slice(isReadRoute ? 6 : 9);
+          }
+
+          if (isReadRoute && docsMap.has(targetPath)) {
+            const doc = docsMap.get(targetPath);
+            readerPath.textContent = doc.path;
+            readerContent.innerHTML = renderMarkdown(doc.content, doc.path);
+            buildTocAndHeadingIds();
+            renderMathInReader();
+            enhanceCodeBlocks();
+            attachMediaFallbacks();
+            renderReaderFooter(doc.path);
+            document.title = `${doc.title} - 卷七彩`;
+            if (pendingScrollAnchor) {
+              const anchor = pendingScrollAnchor;
+              pendingScrollAnchor = '';
+              scrollToDocAnchor(anchor);
+            } else {
+              window.scrollTo(0, 0);
+            }
+            updateReadingEffects();
+            return;
+          }
+
+          pendingScrollAnchor = '';
+          activeTocEntries = [];
+          activeTocLinks = new Map();
+          renderMissingView(targetPath);
+          updateReadingEffects();
+          return;
+        }
+
+        const wasReaderActive = isReaderActive;
+        isReaderActive = false;
+        activeTocEntries = [];
+        activeTocLinks = new Map();
+        readerView.classList.add('is-hidden');
+        homeView.classList.remove('is-hidden');
+        if (heroBackdrop) heroBackdrop.classList.remove('is-hidden');
+        document.title = '卷七彩';
+        updateReadingEffects();
+        if (wasReaderActive) {
+          window.scrollTo(0, homeScrollY);
+        } else {
+          playProfileBioIntro();
+        }
+        updateProfileDock();
+        updateArchiveReveal();
+      }
+
+      readerContent.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-doc-anchor]');
+        if (!link) return;
+        const anchor = link.getAttribute('data-doc-anchor') || '';
+        const href = link.getAttribute('href') || '';
+        if (href === '#doc-anchor') {
+          event.preventDefault();
+          scrollToDocAnchor(anchor);
+        } else if (href.startsWith('#read=')) {
+          pendingScrollAnchor = anchor;
+        }
+      });
+
+      if (profileAvatar) {
+        profileAvatar.addEventListener('error', () => {
+          profileAvatar.style.display = 'none';
+        });
+      }
+
+      if (heroBackdropImg && heroBackdrop) {
+        heroBackdropImg.addEventListener('error', () => {
+          heroBackdrop.style.display = 'none';
+        });
+      }
+
+      if (katexScript) {
+        katexScript.addEventListener('load', renderMathInReader);
+      }
+
+      btnList.addEventListener('click', () => applyViewMode('list', true));
+      btnTree.addEventListener('click', () => applyViewMode('tree', true));
+      if (searchInput) {
+        searchInput.addEventListener('input', () => runHomeSearch(searchInput.value));
+        searchInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') {
+            searchInput.value = '';
+            runHomeSearch('');
+          } else if (event.key === 'Enter' && searchGrid) {
+            const firstCard = searchGrid.querySelector('.md-card');
+            if (firstCard) {
+              const targetHref = firstCard.getAttribute('href');
+              if (targetHref) {
+                window.location.hash = targetHref;
+              }
+            }
+          }
+        });
+      }
+      if (searchClear) {
+        searchClear.addEventListener('click', () => {
+          if (searchInput) {
+            searchInput.value = '';
+            searchInput.focus();
+          }
+          runHomeSearch('');
+        });
+      }
+      window.addEventListener('hashchange', syncRoute);
+      window.addEventListener('wheel', handleHomeWheelSnap, { passive: false });
+      window.addEventListener('touchstart', cancelAutoSnap, { passive: true });
+      window.addEventListener('scroll', scheduleScrollEffects, { passive: true });
+      window.addEventListener('resize', () => {
+        if (!isReaderActive && profileCard && !profileCard.classList.contains('is-floating')) {
+          baseProfileHeight = profileCard.offsetHeight;
+        }
+        scheduleScrollEffects();
+      }, { passive: true });
+
+      loadInitialDocs();
+      try {
+        const savedMode = localStorage.getItem(VIEW_MODE_KEY);
+        if (savedMode === 'tree' || savedMode === 'list') {
+          viewMode = savedMode;
+        }
+      } catch (_) {
+        // Ignore storage errors on restricted file:// origins.
+      }
+      initBgGridCanvas();
+      renderCards();
+      applyViewMode(viewMode, false);
+      syncRoute();
+    })();
+  </script>
+</body>
+</html>
