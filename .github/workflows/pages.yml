@@ -32,7 +32,7 @@ jobs:
       - name: Build static site bundle
         run: |
           mkdir -p _site
-          cp index.html avatar.jpg hero-bg.jpg _site/
+          cp index.html avatar.jpg hero-bg.webp _site/
           python sync_blogs.py --source . --output _site/blogs-data.js
 
       - name: Setup Pages
